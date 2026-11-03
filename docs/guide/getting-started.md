@@ -8,10 +8,6 @@ npm install oleojs
 
 oleojs runs on Cloudflare Workers, Deno, Bun, and Node.js 22 or later, and is tested with TypeScript 7.
 
-::: warning Not yet published
-The package is not on npm yet. Until the first release, build it from the repository with `bun run build` and depend on the local checkout.
-:::
-
 ## Your first application
 
 <<< @/examples/getting-started.ts#app

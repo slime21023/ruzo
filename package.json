@@ -1,8 +1,26 @@
 {
   "name": "oleojs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Zero-dependency HTTP router and middleware for WinterTC runtimes",
   "license": "MIT",
+  "keywords": [
+    "http",
+    "router",
+    "middleware",
+    "fetch",
+    "wintertc",
+    "cloudflare-workers",
+    "deno",
+    "bun",
+    "node",
+    "typescript"
+  ],
+  "homepage": "https://slime21023.github.io/oleojs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/slime21023/oleojs.git"
+  },
+  "bugs": "https://github.com/slime21023/oleojs/issues",
   "type": "module",
   "sideEffects": false,
   "files": [
@@ -40,7 +58,9 @@
     "test:workerd": "vitest run --config vitest.workers.config.ts",
     "test:deno": "deno run -A node_modules/vitest/vitest.mjs run --project portable",
     "test:all": "bun run test:node && bun run test:bun && bun run test:workerd && bun run test:deno",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "bun run clean && bun run build",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs"

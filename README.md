@@ -8,6 +8,10 @@ The portable core runs on Cloudflare Workers, Deno, and Bun. A separate adapter 
 
 ## Quick start
 
+```sh
+npm install oleojs
+```
+
 Create an application in `app.ts`:
 
 ```ts

@@ -1,6 +1,6 @@
 # API
 
-## `oleojs`
+## `ruzo`
 
 | Export | Description |
 | --- | --- |
@@ -28,7 +28,7 @@
 | `ParamsOf<'/users/:id'>` | The parameters of a pattern: `{ id: string }` |
 | `Route`, `RouteGroup`, `RouteItem`, `GroupOptions`, `RouteHelpers`, `Params`, `JoinParams`, `RouteEntry` | Types of route values, for code that declares or inspects routes separately |
 
-## `oleojs/filters`
+## `ruzo/filters`
 
 | Export | Options type | Page |
 | --- | --- | --- |
@@ -39,7 +39,7 @@
 | `bodyLimit(options)` | `BodyLimitOptions` | [Body size limit](/filters/body-limit) |
 | `mapRequest(fn)`, `mapResponse(fn)`, `responseHeaders(headers)` | `RequestTransform`, `ResponseTransform` | [Transformations](/filters/transforms) |
 
-## `oleojs/contract`
+## `ruzo/contract`
 
 | Export | Description |
 | --- | --- |
@@ -49,7 +49,7 @@
 
 Types include `ContractDefinition`, `ContractRequest`, `ContractInput`, `OpenApiOptions`, `OpenApiDocument`, and the Standard Schema types `StandardSchemaV1` and `StandardResult`.
 
-## `oleojs/node`
+## `ruzo/node`
 
 | Export | Description |
 | --- | --- |

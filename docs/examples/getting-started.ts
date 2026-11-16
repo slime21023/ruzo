@@ -1,8 +1,8 @@
 // #region app
-import { get, router, toFetch } from 'oleojs'
+import { get, router, toFetch } from 'ruzo'
 
 const routes = router(
-  get('/', () => new Response('Hello, oleojs!')),
+  get('/', () => new Response('Hello, Ruzo!')),
   get('/users/:id', (_request, ctx) => Response.json({ id: ctx.params.id })),
 )
 

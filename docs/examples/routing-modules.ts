@@ -1,6 +1,6 @@
 // #region modules
 // users.ts
-import { routesFor } from 'oleojs'
+import { routesFor } from 'ruzo'
 
 interface Env {
   users: { find(id: string): Promise<{ id: string; name: string } | undefined> }
@@ -16,6 +16,6 @@ export const users = group('/users',
 )
 
 // app.ts
-// import { router, toFetch } from 'oleojs'
+// import { router, toFetch } from 'ruzo'
 // export default toFetch(router<Env>(users))
 // #endregion modules

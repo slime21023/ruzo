@@ -1,6 +1,6 @@
-# oleojs
+# Ruzo
 
-oleojs is a small, portable HTTP routing and middleware library for TypeScript. Its goal is to make HTTP services easy to compose, understand, and maintain while preserving native Web semantics.
+Ruzo is a small, portable HTTP routing and middleware library for TypeScript, published as `ruzo`. Its goal is to make HTTP services easy to compose, understand, and maintain while preserving native Web semantics.
 
 ## Core goals
 

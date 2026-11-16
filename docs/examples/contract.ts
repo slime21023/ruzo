@@ -1,6 +1,6 @@
-import { contextKey, router, routesFor, toFetch, withFilters } from 'oleojs'
-import { contractFor, toOpenApi } from 'oleojs/contract'
-import { bearerAuth, bodyLimit, problemDetails } from 'oleojs/filters'
+import { contextKey, router, routesFor, toFetch, withFilters } from 'ruzo'
+import { contractFor, toOpenApi } from 'ruzo/contract'
+import { bearerAuth, bodyLimit, problemDetails } from 'ruzo/filters'
 import {
   createProjectSchema, cursorSchema, limitSchema, projectIdSchema, projectPageSchema, projectSchema,
 } from './project-schemas.ts'

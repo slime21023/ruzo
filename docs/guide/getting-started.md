@@ -3,10 +3,10 @@
 ## Install
 
 ```sh
-npm install oleojs
+npm install ruzo
 ```
 
-oleojs runs on Cloudflare Workers, Deno, Bun, and Node.js 22 or later, and is tested with TypeScript 7.
+Ruzo runs on Cloudflare Workers, Deno, Bun, and Node.js 22 or later, and is tested with TypeScript 7.
 
 ## Your first application
 

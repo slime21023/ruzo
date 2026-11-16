@@ -10,7 +10,12 @@
     "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": []
+    "types": [],
+    "paths": {
+      "ruzo": ["./src/index.ts"],
+      "ruzo/filters": ["./src/filters/index.ts"],
+      "ruzo/contract": ["./src/contract/index.ts"]
+    }
   },
   "include": ["src", "test/portable", "test/types"],
   "exclude": ["src/node"]

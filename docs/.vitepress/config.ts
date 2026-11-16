@@ -1,12 +1,12 @@
 import { defineConfig } from 'vitepress'
 
-const repository = 'https://github.com/slime21023/oleojs'
+const repository = 'https://github.com/slime21023/ruzo'
 
 export default defineConfig({
-  title: 'oleojs',
+  title: 'Ruzo',
   description: 'A small, portable HTTP routing and middleware library for TypeScript.',
-  // Served from GitHub Pages at https://slime21023.github.io/oleojs/.
-  base: '/oleojs/',
+  // Served from GitHub Pages at https://slime21023.github.io/ruzo/.
+  base: '/ruzo/',
   cleanUrls: true,
   lastUpdated: true,
   // Examples are embedded into pages with <<<; they are not pages themselves.
@@ -18,9 +18,17 @@ export default defineConfig({
       { text: 'Contracts', link: '/contracts/', activeMatch: '/contracts/' },
       { text: 'Runtimes', link: '/runtimes/', activeMatch: '/runtimes/' },
       { text: 'Reference', link: '/reference/api', activeMatch: '/reference/' },
+      { text: 'Engineering', link: '/engineering/architecture', activeMatch: '/engineering/' },
       { text: 'Contributing', link: `${repository}/blob/main/CONTRIBUTING.md` },
     ],
     sidebar: [
+      {
+        text: 'Engineering',
+        items: [
+          { text: 'Architecture', link: '/engineering/architecture' },
+          { text: 'Design decisions', link: '/engineering/decisions' },
+        ],
+      },
       {
         text: 'Guide',
         items: [

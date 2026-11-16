@@ -168,7 +168,7 @@ class FastResponseImpl {
  * `ok`, and `headers` are plain reads; any other member, such as `body` or `text()`, builds the
  * native Response once and delegates to it, after which the adapter writes it as a native
  * response. It lacks native internal slots, so native methods called with it as `this` throw a
- * TypeError. Only `oleojs/node` recognizes it; portable code should use `Response`.
+ * TypeError. Only `ruzo/node` recognizes it; portable code should use `Response`.
  */
 export const FastResponse = FastResponseImpl as unknown as FastResponseConstructor
 

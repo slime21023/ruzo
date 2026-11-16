@@ -1,33 +1,26 @@
-# Contributing to oleojs
+# Contributing to Ruzo
 
-This guide records how oleojs is built and verified. [AGENTS.md](AGENTS.md) states the project goals and architectural principles; the [documentation site](https://slime21023.github.io/oleojs/) describes the public API and its behavior.
+This guide records how Ruzo (the `ruzo` npm package) is built and verified. [AGENTS.md](AGENTS.md) states the project goals and architectural principles; the [documentation site](https://slime21023.github.io/ruzo/) describes the public API and its behavior.
 
-## Scope and status
+## Scope
 
-| Export | Tier | Contents | Status |
-| --- | --- | --- | --- |
-| `oleojs` | Portable | Router, route helpers, groups, environment-bound helpers (`routesFor`), core types, `compose`, `withFilters`, context keys, `toFetch` | Phases 1–2 implemented |
-| `oleojs/node` | Adapter | `node:http` / `node:http2` bridge | Implemented |
-| `oleojs/filters` | Portable | CORS, Bearer authentication, RFC 9457 errors, request logging, body size limits, and message transformations | Phase 3 implemented, with `bodyLimit` and transformation helpers |
-| `oleojs/contract` | Portable | Declarative contracts, environment-bound contracts (`contractFor`), Standard Schema input validation, OpenAPI 3.1.1 generation | Phase 4 implemented |
-
-Phases 1–4 are implemented, including the four original [standard filters](https://slime21023.github.io/oleojs/filters/), [`bodyLimit`](https://slime21023.github.io/oleojs/filters/body-limit), and the optional [Contract module](https://slime21023.github.io/oleojs/contracts/).
+[Architecture](docs/engineering/architecture.md) describes the four package boundaries and request flow. [Design decisions](docs/engineering/decisions.md) records the lazy-request, buffering, validation, and error-policy tradeoffs. This guide specifies how to maintain and verify those choices.
 
 Read the [hard rules](#hard-rules) and [development workflow](#development-environment) before changing code. Use the [repository layout](#repository-layout) to locate implementations and tests.
 
-The [documentation site](https://slime21023.github.io/oleojs/), whose source is `docs/`, is a concise usage guide: what each API does, its options, and short examples. It does not describe implementation details or performance. Exact behavior is specified by the JSDoc in `src/` and by the tests. A change to public behavior updates its JSDoc and tests, and the matching page whenever usage, options, or observable results change. Page examples live in `docs/examples/` and are type-checked by `bun run typecheck`.
+The [documentation site](https://slime21023.github.io/ruzo/), whose source is `docs/`, is a concise usage guide: what each API does, its options, and short examples. The engineering pages explain architecture and tradeoffs; usage guides focus on observable behavior. Exact behavior is specified by the JSDoc in `src/` and by the tests. A change to public behavior updates its JSDoc and tests, and the matching page whenever usage, options, or observable results change. Page examples live in `docs/examples/` and are type-checked by `bun run typecheck`. Use purpose, minimal example, expected result, and limits as the guide structure. Important behavior examples should be exported and imported by regression tests, rather than copied into tests. The base tsconfig and test resolvers map package-name imports to source; this does not replace built-package consumer verification.
 
 ## Hard rules
 
 1. **Zero runtime dependencies.** Dev dependencies are allowed.
 2. **Portable packages use only ECMA-262 and ECMA-429 APIs.** See [Standards conformance](#standards-conformance).
-3. **Never wrap, proxy, subclass, or mutate `Request` or `Response`.** Build responses with `new Response()` or `Response.json()`. The one exception is `oleojs/node`'s fast paths ([Node.js](https://slime21023.github.io/oleojs/runtimes/#node-js)): the lightweight request it passes by default (`lazyRequest: false` turns it off) and the `FastResponse` that applications import explicitly. Both are stand-ins that inherit from the native prototype and build the native object on first use of any other member. They live only in the adapter, the core never creates them, and their limits are documented. Portable code, including filters, never depends on receiving native objects: build a new request from `url`, `method`, `headers`, and `signal` rather than with `new Request(request, init)`.
+3. **Never wrap, proxy, subclass, or mutate `Request` or `Response`.** Build responses with `new Response()` or `Response.json()`. The one exception is `ruzo/node`'s fast paths ([Node.js](https://slime21023.github.io/ruzo/runtimes/#node-js)): the lightweight request it passes by default (`lazyRequest: false` turns it off) and the `FastResponse` that applications import explicitly. Both are stand-ins that inherit from the native prototype and build the native object on first use of any other member. They live only in the adapter, the core never creates them, and their limits are documented. Portable code, including filters, never depends on receiving native objects: preserve body bytes deliberately when reconstructing requests. Use the [bounded transformation example](docs/filters/transforms.md); reconstructing only URL and headers discards the body. See [design decisions](docs/engineering/decisions.md) for adapter limitations.
 4. **`Context` holds data only.** Never add helper methods (`ctx.json()`, `ctx.text()`, …) to it.
 5. **Routing hot path:** no `new URL()`, `split()`, regex, or substring allocation for static comparison. See [Performance budget](#performance-budget).
 6. **Route definition errors throw when `router()` is called**, never at request time.
-7. **Do not present oleojs conventions as standards.** The `{ fetch }` entry shape and `ExecutionContext` are not WinterTC APIs.
+7. **Do not present Ruzo conventions as standards.** The `{ fetch }` entry shape and `ExecutionContext` are not WinterTC APIs.
 8. **Keep the public surface small.** An entry point exports a value or type only if applications or extension authors write it themselves; see [Package manifest](#package-manifest).
-9. **Extensions use only the public routing API.** `src/filters/` and `src/contract/` never import `src/routing/*` or `src/http-method.ts`; see [Extension API](https://slime21023.github.io/oleojs/reference/extending).
+9. **Extensions use only the public routing API.** `src/filters/` and `src/contract/` never import `src/routing/*` or `src/http-method.ts`; see [Extension API](https://slime21023.github.io/ruzo/reference/extending).
 
 ## Development environment
 
@@ -47,7 +40,7 @@ The [documentation site](https://slime21023.github.io/oleojs/), whose source is 
 | `bun run docs:dev`, `docs:build`, `docs:preview` | Serve, build, or preview the VitePress documentation site in `docs/` |
 
 - Before considering a change done, run `lint`, `typecheck`, and `test`.
-- Run `test:all` for portable behavior changes and before release. A failure on any runtime blocks release. The only workflow in `.github/workflows/` deploys the documentation site to GitHub Pages; the test matrix is an explicit local verification step.
+- Run `test:all` for portable behavior changes and before release. A failure on any runtime blocks release. The [CI workflow](.github/workflows/ci.yml) runs on every PR and main update: quality checks (lint, typecheck, type tests, package and documentation builds), Node 22/24/26, Bun from packageManager, Deno 2.9.6, and workerd from the lockfile. All jobs must pass before main deploys documentation; PRs never deploy. Reproduce failures with the matching command above and the versions printed in CI. The same checks remain required before release; green documentation deployment is not a package release.
 - For documentation changes, run `docs:build`. It fails on dead links. Embedded examples in `docs/examples/` are type-checked by `typecheck`.
 - For module moves or public export changes, run `build` and verify a consumer using the built package and its declarations. Remove obsolete generated files after moves: `tsc` does not clean old outputs from `dist/`.
 - Keep tests under `test/`, with separate portable, Node, and type projects. Missing test selections must fail; do not enable `passWithNoTests`.
@@ -72,7 +65,7 @@ Bun is the development tool, not a runtime target with special status. No source
 
 ```text
 src/
-  index.ts                  # `oleojs` entry: public exports only
+  index.ts                  # `ruzo` entry: public exports only
   types.ts                  # core types (see Core API)
   path.ts                   # path bounds within request.url
   fetch.ts                  # toFetch: creates the per-request context
@@ -90,7 +83,7 @@ src/
     pattern.ts              # definition-time path validation and segment encoding
     trie.ts                 # segment trie: definition checks, matching, Allow lists
   filters/
-    index.ts                # `oleojs/filters` entry
+    index.ts                # `ruzo/filters` entry
     cors.ts                 # origin policy, preflight handling, and copied response headers
     bearer-auth.ts          # Bearer credentials, verification, and typed principals
     problem-details.ts      # problem documents, error mapping, and isolated reporting
@@ -100,12 +93,12 @@ src/
     map-response.ts         # synchronous/asynchronous response transformations
     response-headers.ts     # header snapshots and response reconstruction
   node/
-    index.ts                # `oleojs/node` entry
+    index.ts                # `ruzo/node` entry
     listener.ts             # toNodeListener: ingress, egress, errors, disconnects, body discarding
     request.ts              # lazyRequest stand-in, header conversion, URL and method normalization
     response.ts             # FastResponse and the parts the listener writes without a body stream
   contract/
-    index.ts                # `oleojs/contract` public entry
+    index.ts                # `ruzo/contract` public entry
     types.ts / standard-schema.ts # public contracts and structural schema interfaces
     contract.ts             # Route creation, metadata, full-path checks, and contractFor (public core API only)
     definition.ts           # declaration validation and snapshots
@@ -150,9 +143,9 @@ test/
     contract.test-d.ts      # validated input, environment, group and filter inference
 docs/                       # VitePress documentation site (the public behavior contracts)
   .vitepress/config.ts      # navigation, sidebar, search, GitHub Pages base path
-  guide/ filters/ contracts/ runtimes/ extending/ reference/
+  guide/ filters/ contracts/ runtimes/ reference/ engineering/
   examples/                 # type-checked example code embedded into pages with <<<
-.github/workflows/docs.yml  # builds and deploys the site to GitHub Pages
+.github/workflows/ci.yml    # quality checks, runtime matrix, and gated GitHub Pages deployment
 vitest.config.ts            # projects: portable, node, types
 vitest.workers.config.ts    # portable tests inside workerd
 .oxlintrc.json
@@ -193,7 +186,7 @@ Coding rules that follow from these options:
 - `"type": "module"`, `"sideEffects": false`, `"files": ["dist"]`.
 - `exports` maps `.` → `dist/index.js`, `./filters` → `dist/filters/index.js`, `./contract` → `dist/contract/index.js`, and `./node` → `dist/node/index.js`, each with a `types` condition.
 - **Public surface policy.** Export a value or type from an entry point only if applications or extension authors write it themselves. A type that only appears inside another signature stays in its module and is still visible in declarations and editor hovers. For example, `FetchArgs`, `GroupArgs`, `BoundMethodHelper`, and `NodeListenerArgs` stay in their modules, while `RouteHelpers` and `BoundContract` are exported because users annotate them.
-  - **Guard:** `test/portable/api-surface.test.ts`, and the `oleojs/node` case in `test/node/listener.test.ts`, assert each entry's exact value exports. Changing those lists is a deliberate API decision; review type exports alongside it.
+  - **Guard:** `test/portable/api-surface.test.ts`, and the `ruzo/node` case in `test/node/listener.test.ts`, assert each entry's exact value exports. Changing those lists is a deliberate API decision; review type exports alongside it.
 - `engines.node` covers the currently maintained Node.js LTS lines.
 - **Declaration files keep `.ts` specifiers.** `rewriteRelativeImportExtensions` rewrites them in emitted `.js` only, so the emitted `.d.ts` files still import `./routing/router.ts` and similar.
   - **Verified:** a consumer project on TypeScript 7 with `NodeNext` resolves them to the `.d.ts` files and keeps full inference. The built JavaScript also runs on Node, Bun, and Deno.
@@ -225,7 +218,7 @@ Keep these mechanisms intact:
 | Defaulted `TB` in `routesFor` and `contractFor` helpers | Inline routes still infer enclosing parameters from context; separately declared ones fall back to the bound `TBase` |
 | Fixed base in the bound `group` | An inferred base has no source outside a group, which also loses the prefix parameters of inline routes; fixing it to `TBase` keeps standalone groups typed |
 
-Phantom members are type-level only and are never set at runtime. The optional filter phantom keeps ordinary arrow functions assignable as filters. See [Routing](https://slime21023.github.io/oleojs/guide/routing#groups) for usage patterns.
+Phantom members are type-level only and are never set at runtime. The optional filter phantom keeps ordinary arrow functions assignable as filters. See [Routing](https://slime21023.github.io/ruzo/guide/routing#groups) for usage patterns.
 
 ### Property-based tests
 
@@ -241,7 +234,7 @@ Phantom members are type-level only and are never set at runtime. The optional f
 
 ## Standards conformance
 
-WinterTC (Ecma TC55) standards specify runtimes, not libraries. oleojs conforms in this precise sense: its portable packages depend only on APIs that a conformant runtime must provide.
+WinterTC (Ecma TC55) standards specify runtimes, not libraries. ruzo conforms in this precise sense: its portable packages depend only on APIs that a conformant runtime must provide.
 
 ### Baseline
 
@@ -255,7 +248,7 @@ WinterTC (Ecma TC55) standards specify runtimes, not libraries. oleojs conforms 
 - Depend on behavior that ECMA-429 leaves unspecified or that varies by runtime:
   - Forbidden-header filtering. Never read or set `Host`, `Connection`, or other hop-by-hop headers.
   - `Request` `duplex` streaming.
-  - Runtime-specific handling of the `Origin` header. The Phase 3 CORS contract must be tested on every runtime, including requests without this header.
+  - Runtime-specific handling of the `Origin` header. The CORS contract must be tested on every runtime, including requests without this header.
 
 ### Runtime support
 
@@ -266,7 +259,7 @@ Runtimes are identified by their ECMA TR/114 runtime keys.
 | `workerd` | Native | Native `{ fetch }` |
 | `deno` | Native | Native `{ fetch }` |
 | `bun` | Native | Native `{ fetch }` |
-| `node` | Native | Requires `oleojs/node` |
+| `node` | Native | Requires `ruzo/node` |
 
 Node.js is not fully ECMA-429 conformant (its global object is not an `EventTarget`), but it provides every API the portable packages use. Supported versions are the currently maintained Node.js LTS lines.
 
@@ -287,7 +280,7 @@ Node.js is not fully ECMA-429 conformant (its global object is not an `EventTarg
 4. **Differential routing tests** (`test/portable/routing/urlpattern.test.ts`) verify the subset guarantee.
    - **Method:** corpus and generated patterns get a single-route trie, compared against `new URLPattern({ pathname })`. Check both matching and decoded parameter values on each runtime. The suite skips only when `URLPattern` is absent.
    - **Reference workaround:** workerd's URLPattern drops captures named `__proto__`. The oracle aliases capture names, maps them back into own properties, and also checks matching with the original pattern. Public API regressions still use the original names on every runtime.
-   - **Extending:** add patterns and paths when changing syntax or canonicalization. Investigate every divergence; fix oleo defects or document a demonstrated reference-runtime defect. Do not weaken comparisons just to make tests pass.
+   - **Extending:** add patterns and paths when changing syntax or canonicalization. Investigate every divergence; fix Ruzo defects or document a demonstrated reference-runtime defect. Do not weaken comparisons just to make tests pass.
 
 ## Routing implementation
 
@@ -320,7 +313,7 @@ A context key's `with` allocates one derived context per call. That cost belongs
 - **Types, interfaces, classes:** PascalCase, with no `I` prefix (`HttpHandler`, `Context`).
 - **Functions, methods, variables, properties:** camelCase.
 - **Module-level primitive constants:** UPPER_SNAKE_CASE (`CHAR_SLASH`).
-- **Acronyms are cased as words:** `HttpHandler`, `parseUrl`, not `HTTPHandler` or `parseURL`. This rule covers oleo's own identifiers only; platform names such as `URL`, `URLPattern`, and `TextEncoder` keep their standard spelling.
+- **Acronyms are cased as words:** `HttpHandler`, `parseUrl`, not `HTTPHandler` or `parseURL`. This rule covers Ruzo's own identifiers only; platform names such as `URL`, `URLPattern`, and `TextEncoder` keep their standard spelling.
 - **Type parameters:**
   - `E` for env and `P` for params.
   - Otherwise a `T`-prefixed descriptive name (`TPattern`).

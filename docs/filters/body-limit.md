@@ -10,3 +10,5 @@
 - Requests without a body pass through unchanged.
 
 Because accepted bodies are buffered, keep routes that stream large uploads outside this filter, for example by putting `bodyLimit` on a group of JSON routes instead of the whole router.
+
+`maxBytes` limits each request's received body, not the service's total memory. Chunks and the combined buffer can coexist; transformations may create further copies, and concurrent requests add to memory use. See the [buffering decision](/engineering/decisions#_2-buffer-accepted-bodies-in-bodylimit).

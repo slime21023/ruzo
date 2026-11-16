@@ -1,7 +1,7 @@
-import { contextKey, get, group, router, toFetch, withFilters } from 'oleojs'
+import { contextKey, get, group, router, toFetch, withFilters } from 'ruzo'
 import {
   bearerAuth, bodyLimit, cors, mapRequest, mapResponse, problemDetails, requestLogger, responseHeaders,
-} from 'oleojs/filters'
+} from 'ruzo/filters'
 
 interface User { id: string }
 interface Env { verifyToken(token: string): Promise<User | undefined> }
@@ -62,12 +62,16 @@ withFilters(routes, problemDetails(), bodyLimit({ maxBytes: 64 * 1024 }))
 // #endregion body-limit
 
 // #region transforms
+export const defaultLanguage = mapRequest(async (request) => {
+  const headers = new Headers(request.headers)
+  headers.set('accept-language', headers.get('accept-language') ?? 'en')
+  const body = request.body === null ? null : await request.arrayBuffer()
+  return new Request(request.url, { method: request.method, headers, body, signal: request.signal })
+})
+
 withFilters(routes,
-  mapRequest((request) => {
-    const headers = new Headers(request.headers)
-    headers.set('accept-language', headers.get('accept-language') ?? 'en')
-    return new Request(request.url, { method: request.method, headers, signal: request.signal })
-  }),
+  bodyLimit({ maxBytes: 64 * 1024 }),
+  defaultLanguage,
   mapResponse(async (response) => (response.status === 404 ? new Response('Nothing here', { status: 404 }) : response)),
   responseHeaders({ 'Cache-Control': 'no-store' }),
 )

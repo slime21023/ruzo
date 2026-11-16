@@ -3,7 +3,7 @@
 `problemDetails(options?)` turns errors into JSON error documents in the [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) format, with `Content-Type: application/problem+json`.
 
 ```ts
-import { problemDetails } from 'oleojs/filters'
+import { problemDetails } from 'ruzo/filters'
 
 const app = toFetch(withFilters(routes, problemDetails()))
 ```

@@ -48,4 +48,4 @@ Group prefixes are joined with their routes before these checks.
 
 ## Errors in handlers
 
-oleojs does not catch errors thrown by handlers or filters. Without an error filter such as [`problemDetails`](/filters/problem-details), the runtime handles them, usually with a `500`.
+Ruzo does not catch errors thrown by handlers or filters. Without an error filter such as [`problemDetails`](/filters/problem-details), the runtime handles them, usually with a `500`.

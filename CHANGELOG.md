@@ -2,6 +2,12 @@
 
 All notable changes to this project are recorded here. The project follows [Semantic Versioning](https://semver.org/); while the version is `0.x`, minor versions may contain breaking changes.
 
+## Unreleased
+
+### Changed
+
+- Renamed the package to `ruzo` and the GitHub repository to `ruzo`.
+
 ## 0.1.0 (2026-11-03)
 
 First release.

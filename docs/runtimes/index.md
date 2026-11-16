@@ -4,7 +4,7 @@ The same application runs everywhere. Write it once and export the result of `to
 
 ```ts
 // app.ts
-import { get, router, toFetch } from 'oleojs'
+import { get, router, toFetch } from 'ruzo'
 
 export default toFetch(router(
   get('/', () => new Response('Hello!')),
@@ -47,7 +47,7 @@ Run it with `bun app.ts`.
 
 ```ts
 import { createServer } from 'node:http'
-import { toNodeListener } from 'oleojs/node'
+import { toNodeListener } from 'ruzo/node'
 import app from './app.ts'
 
 createServer(toNodeListener(app)).listen(3000)
@@ -63,17 +63,19 @@ createServer(toNodeListener(app)).listen(3000)
 
 The request object behaves like a `Request`, but two calls need a native one:
 
-- `new Request(request, init)`. Build the new request from its parts instead: `new Request(request.url, { method: request.method, headers, signal: request.signal })`.
+- `new Request(request, init)`. For small bodies, use the [bounded transformation example](/filters/transforms), which explicitly preserves the body. Reconstructing from headers and URL alone discards it.
 - `fetch(request)`, for example in a proxy. Use `fetch(request.clone())`.
 
 Alternatively, set `lazyRequest: false`.
 
+`request.clone()` returns a native Request before the body is consumed, so `new Request(request.clone(), init)` also works. Cloning a streaming body can buffer data for an unread branch. The stand-in passes `instanceof Request`, but native methods called with it as `this` still lack native internal slots. See the [design decision](/engineering/decisions#_1-keep-lazy-node-requests-enabled-by-default) for the tradeoff.
+
 ### FastResponse
 
-`FastResponse` from `oleojs/node` takes the same arguments as `Response`. The adapter writes it directly, with a `Content-Length` header:
+`FastResponse` from `ruzo/node` takes the same arguments as `Response`. The adapter writes it directly, with a `Content-Length` header:
 
 ```ts
-import { FastResponse } from 'oleojs/node'
+import { FastResponse } from 'ruzo/node'
 
 get('/users/:id', (_request, ctx) => FastResponse.json({ id: ctx.params.id }))
 ```

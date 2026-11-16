@@ -1,7 +1,7 @@
 {
-  "name": "oleojs",
+  "name": "ruzo",
   "version": "0.1.0",
-  "description": "Zero-dependency HTTP router and middleware for WinterTC runtimes",
+  "description": "Ruzo: zero-dependency HTTP router and middleware for WinterTC runtimes",
   "license": "MIT",
   "keywords": [
     "http",
@@ -15,12 +15,12 @@
     "node",
     "typescript"
   ],
-  "homepage": "https://slime21023.github.io/oleojs/",
+  "homepage": "https://slime21023.github.io/ruzo/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/slime21023/oleojs.git"
+    "url": "git+https://github.com/slime21023/ruzo.git"
   },
-  "bugs": "https://github.com/slime21023/oleojs/issues",
+  "bugs": "https://github.com/slime21023/ruzo/issues",
   "type": "module",
   "sideEffects": false,
   "files": [

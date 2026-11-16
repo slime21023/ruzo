@@ -1,8 +1,8 @@
 # Contracts
 
-`oleojs/contract` lets a route declare what it accepts. oleojs validates the request before the handler runs, and can generate an [OpenAPI document](/contracts/openapi) from the same declarations.
+The `ruzo/contract` package entry lets a Ruzo route declare what it accepts. Ruzo validates the request before the handler runs, and can generate an [OpenAPI document](/contracts/openapi) from the same declarations.
 
-Schemas can come from any library that implements [Standard Schema](https://standardschema.dev/), such as Zod, Valibot, or ArkType. The examples use small hand-written schemas from [`project-schemas.ts`](https://github.com/slime21023/oleojs/blob/main/docs/examples/project-schemas.ts).
+Schemas can come from any library that implements [Standard Schema](https://standardschema.dev/), such as Zod, Valibot, or ArkType. The examples use small hand-written schemas from [`project-schemas.ts`](https://github.com/slime21023/ruzo/blob/main/docs/examples/project-schemas.ts).
 
 ## Declaring a contract
 

@@ -1,21 +1,21 @@
-# oleojs
+# Ruzo
 
-A zero-runtime-dependency HTTP router and middleware library for TypeScript. Build applications from functions, compose request handling explicitly, and work with native Web `Request` and `Response` objects.
+Ruzo is a zero-runtime-dependency HTTP router and middleware library for TypeScript. Build applications from functions, compose request handling explicitly, and work with native Web `Request` and `Response` objects. It is published as `ruzo` on npm.
 
 The portable core runs on Cloudflare Workers, Deno, and Bun. A separate adapter connects it to Node.js HTTP servers.
 
-**Documentation: https://slime21023.github.io/oleojs/**
+**Documentation: https://slime21023.github.io/ruzo/**
 
 ## Quick start
 
 ```sh
-npm install oleojs
+npm install ruzo
 ```
 
 Create an application in `app.ts`:
 
 ```ts
-import { get, group, router, toFetch } from 'oleojs'
+import { get, group, router, toFetch } from 'ruzo'
 
 const routes = router(
   get('/health', () => new Response('ok')),
@@ -48,10 +48,10 @@ console.log(await response.json()) // { userId: '42', postId: '7' }
 
 | Entry point | Contents | Guide |
 | --- | --- | --- |
-| `oleojs` | Routing, groups, middleware composition, context keys, the Fetch entry point, and the extension API | [Guide](https://slime21023.github.io/oleojs/guide/introduction) |
-| `oleojs/filters` | CORS, Bearer authentication, RFC 9457 problem details, request logging, body size limits, and message transformations | [Filters](https://slime21023.github.io/oleojs/filters/) |
-| `oleojs/contract` | Validated inputs with Standard Schema and OpenAPI 3.1.1 generation | [Contracts](https://slime21023.github.io/oleojs/contracts/) |
-| `oleojs/node` | Node.js HTTP/1.1 and HTTP/2 adapter, with lightweight requests and `FastResponse` | [Node.js](https://slime21023.github.io/oleojs/runtimes/#node-js) |
+| `ruzo` | Routing, groups, middleware composition, context keys, the Fetch entry point, and the extension API | [Guide](https://slime21023.github.io/ruzo/guide/introduction) |
+| `ruzo/filters` | CORS, Bearer authentication, RFC 9457 problem details, request logging, body size limits, and message transformations | [Filters](https://slime21023.github.io/ruzo/filters/) |
+| `ruzo/contract` | Validated inputs with Standard Schema and OpenAPI 3.1.1 generation | [Contracts](https://slime21023.github.io/ruzo/contracts/) |
+| `ruzo/node` | Node.js HTTP/1.1 and HTTP/2 adapter, with lightweight requests and `FastResponse` | [Node.js](https://slime21023.github.io/ruzo/runtimes/#node-js) |
 
 ## Runtimes
 
@@ -62,7 +62,7 @@ console.log(await response.json()) // { userId: '42', postId: '7' }
 | Bun | `export default app` | `Bun.serve({ fetch: (request) => app.fetch(request, env) })` |
 | Node.js | `createServer(toNodeListener(app))` | `createServer(toNodeListener(app, { env }))` |
 
-See the [runtime guide](https://slime21023.github.io/oleojs/runtimes/) for details.
+See the [runtime guide](https://slime21023.github.io/ruzo/runtimes/) for details.
 
 ## Development
 
@@ -71,10 +71,12 @@ bun install
 bun run lint
 bun run typecheck
 bun run test
-bun run docs:dev   # documentation site at http://localhost:5173/oleojs/
+bun run docs:dev   # documentation site at http://localhost:5173/ruzo/
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the hard rules, toolchain, repository layout, testing, and standards conformance. [AGENTS.md](AGENTS.md) records the project's core goals and architectural principles.
+
+[Architecture](docs/engineering/architecture.md) explains the components and request flow. [Design decisions](docs/engineering/decisions.md) records compatibility limits and tradeoffs.
 
 ## License
 

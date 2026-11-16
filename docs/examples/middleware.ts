@@ -1,5 +1,5 @@
-import { compose, contextKey, get, group, router, toFetch, withFilters } from 'oleojs'
-import type { HttpFilter } from 'oleojs'
+import { compose, contextKey, get, group, router, toFetch, withFilters } from 'ruzo'
+import type { HttpFilter } from 'ruzo'
 
 // #region filter
 // A filter receives the next handler and returns a new handler.

@@ -1,9 +1,9 @@
 # Extension API
 
-Tools such as documentation generators can read routes through two public functions. `oleojs/contract` is built on them.
+Tools such as documentation generators can read routes through two public functions. `ruzo/contract` is built on them.
 
 ```ts
-import { get, group, inspectRoutes } from 'oleojs'
+import { get, group, inspectRoutes } from 'ruzo'
 
 const entries = inspectRoutes(
   group('/api', get('/users/:id', () => new Response())),

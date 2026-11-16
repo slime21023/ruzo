@@ -4,6 +4,8 @@ import fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toFetch } from '../../src/fetch.ts'
 import { bodyLimit } from '../../src/filters/index.ts'
+import { defaultLanguage } from '../../docs/examples/filters.ts'
+import { withFilters } from '../../src/compose.ts'
 import { type NodeListener, toNodeListener } from '../../src/node/listener.ts'
 import { lazyRequest, normalizeMethod, normalizeUrl } from '../../src/node/request.ts'
 import { PROPERTY_OPTIONS } from '../portable/arbitraries.ts'
@@ -185,6 +187,15 @@ describe('normalization matches the Request constructor', () => {
 })
 
 describe.each([{ lazyRequest: true }, { lazyRequest: false }])('toNodeListener with %o', (mode) => {
+    it('preserves a POST body through the documented language transformation', async () => {
+      const app = toFetch(withFilters(async (request) => {
+        expect(request.headers.get('accept-language')).toBe('en')
+        return new Response(await request.text())
+      }, bodyLimit({ maxBytes: 64 * 1024 }), defaultLanguage))
+      const port = await serve(app, mode)
+      const body = '{"message":"你好"}'
+      expect((await send(port, 'POST', '/', { 'content-type': 'application/json' }, body)).body).toBe(body)
+    })
     it('builds the URL from the scheme, Host, and request target', async () => {
       const port = await serve(echoUrl, mode)
       expect((await send(port, 'GET', '/a/b?c=1')).body).toBe(`http://127.0.0.1:${port}/a/b?c=1`)

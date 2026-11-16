@@ -2,7 +2,7 @@
 layout: home
 
 hero:
-  name: oleojs
+  name: Ruzo
   text: HTTP routing and middleware for every runtime
   tagline: Build HTTP services from small functions over the standard Request and Response.
   actions:
@@ -14,7 +14,7 @@ hero:
       link: /guide/introduction
     - theme: alt
       text: GitHub
-      link: https://github.com/slime21023/oleojs
+      link: https://github.com/slime21023/ruzo
 
 features:
   - title: Just functions

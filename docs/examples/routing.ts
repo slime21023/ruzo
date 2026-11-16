@@ -1,4 +1,4 @@
-import { del, get, group, post, route, router } from 'oleojs'
+import { del, get, group, post, route, router } from 'ruzo'
 
 // #region routes
 const routes = router(

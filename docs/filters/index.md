@@ -1,6 +1,6 @@
 # Filters
 
-`oleojs/filters` provides ready-made filters for common needs:
+The `ruzo/filters` package entry provides Ruzo's ready-made filters for common needs:
 
 | Filter | What it does |
 | --- | --- |
@@ -21,7 +21,7 @@ This order works well:
 
 1. `requestLogger` outermost, so it logs the final status.
 2. `cors` next, so error responses get CORS headers too.
-3. `problemDetails` inside them, so it formats every error.
+3. `problemDetails` inside them, so it formats errors from the layers it wraps. Errors in outer filters and later response-stream failures still propagate.
 4. `bodyLimit` inside `problemDetails`, so its `413` is formatted.
 
 Put `cors` around the whole router, not on a group: a preflight request usually matches no route, so group filters never see it. Authentication can go on a group.

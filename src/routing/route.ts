@@ -5,7 +5,7 @@ import type { RouteEntry } from './inspect.ts'
 declare const BASE: unique symbol
 
 // Distinguish route/group values from options without relying on their public fields.
-const KIND = Symbol('oleo.kind')
+const KIND = Symbol('ruzo.kind')
 
 // Definition checks let extensions inspect full routes without the core importing extensions.
 const routeChecks = new WeakMap<object, readonly ((entry: RouteEntry<any>) => void)[]>()

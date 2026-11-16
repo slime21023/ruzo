@@ -1,6 +1,6 @@
 // #region contract
-import { router, toFetch } from 'oleojs'
-import { contract, toOpenApi } from 'oleojs/contract'
+import { router, toFetch } from 'ruzo'
+import { contract, toOpenApi } from 'ruzo/contract'
 import { createProjectSchema, limitSchema, projectIdSchema } from './project-schemas.ts'
 
 const listProjects = contract({

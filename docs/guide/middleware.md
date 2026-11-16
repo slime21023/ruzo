@@ -37,9 +37,9 @@ When the application needs an environment, leaving it out is a type error. [Runt
 
 ## Errors
 
-oleojs does not catch errors from handlers or filters. Add [`problemDetails()`](/filters/problem-details) to turn them into error responses.
+The core propagates errors from handlers and filters. Add [`problemDetails()`](/filters/problem-details) around the layers whose errors should become error responses. It cannot catch errors from outer filters, or failures that occur later while streaming a response body; those remain the host's responsibility.
 
 ## Rules of thumb
 
 - Do not modify a request or response. Create a new one instead, for example `new Response(response.body, { status, headers })`.
-- To pass a changed request downstream, build it from the original's parts: `new Request(request.url, { method: request.method, headers, signal: request.signal })`. `new Request(request, init)` also works, except on the Node.js adapter by default; see [Node.js](/runtimes/#node-js).
+- To pass a changed request downstream, preserve its body deliberately: reconstructing from only URL, method, headers, and signal discards the body. See the [bounded transformation example](/filters/transforms). `new Request(request, init)` requires a native request, which the Node.js adapter does not supply by default; see [Node.js](/runtimes/#node-js).

@@ -196,6 +196,8 @@ function isSimple(scheme: string, host: string, target: string): boolean {
   // Other schemes follow different parsing rules, such as keeping the host's case.
   if (DEFAULT_PORTS[scheme] === undefined) return false
   if (!SIMPLE_HOST.test(host)) return false
+  // Let the host runtime validate Punycode; IDNA acceptance differs between Node versions.
+  if (/(?:^|\.)xn--/.test(host)) return false
   if (NUMERIC_LAST_LABEL.test(host) && !CANONICAL_IPV4.test(host)) return false
   const colon = host.indexOf(':')
   if (colon !== -1) {

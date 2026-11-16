@@ -135,6 +135,12 @@ describe('lazy request object', () => {
 })
 
 describe('normalization matches the Request constructor', () => {
+  it.each(['xn--a', 'xn--a.example', 'sub.xn--a', 'xn--nxasmq6b'])('uses native Punycode validation for %s', (host) => {
+    expect(outcome(() => normalizeUrl('http', host, '/'))).toEqual(
+      outcome(() => new Request(`http://${host}/`).url),
+    )
+  })
+
   const hostArbitrary = fc.oneof(
     fc.constantFrom('example.test', 'EXAMPLE.test', '127.0.0.1', '127.1', '0x7f.1', 'a.0x', 'xn--nxasmq6b', 'xn--a', 'a..b'),
     fc.array(fc.constantFrom('a', 'Z', '0', '9', '-', '.', '_', 'é', '[', ']', ':'), { minLength: 1, maxLength: 12 })

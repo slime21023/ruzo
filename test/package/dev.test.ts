@@ -52,7 +52,8 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
     dev.stdout?.setEncoding('utf8').on('data', (chunk: string) => { log += chunk })
     dev.stderr?.setEncoding('utf8').on('data', (chunk: string) => { log += chunk })
     url = await vi.waitUntil(() => /http:\S+/.exec(log)?.[0], { timeout: 20_000 })
-  }, 60_000)
+    await vi.waitUntil(() => log.includes('Ready'), { timeout: 60_000 }) // The first type check starts from nothing.
+  }, 120_000)
   afterAll(async () => {
     const ended = new Promise((resolve) => dev.on('close', resolve))
     dev.kill()
@@ -62,7 +63,7 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
   beforeEach(async () => {
     for (const [file, text] of originals) write(file, text)
     expect((await request(`${url}/projects`)).status).toBe(200)
-  })
+  }, 30_000)
 
   it('names the app, the runtime and the start-up file it skips', () => {
     expect(log).toContain('app.ts on http://localhost:')

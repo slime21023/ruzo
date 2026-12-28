@@ -1,82 +1,74 @@
 # Ruzo
 
-Ruzo is a zero-runtime-dependency HTTP router and middleware library for TypeScript. Build applications from functions, compose request handling explicitly, and work with native Web `Request` and `Response` objects. It is published as `ruzo` on npm.
-
-The portable core runs on Cloudflare Workers, Deno, and Bun. A separate adapter connects it to Node.js HTTP servers.
+Ruzo is an HTTP API framework for TypeScript in the style of [Play](https://www.playframework.com): a central route table, controllers that are plain ES modules, and actions that declare what they accept and answer. It runs on Node.js and Bun.
 
 **Documentation: https://slime21023.github.io/ruzo/**
 
-## Quick start
+> Ruzo is being redesigned and is not published on npm yet.
 
-```sh
-npm install ruzo
-```
-
-Create an application in `app.ts`:
+## A quick look
 
 ```ts
-import { get, group, router, toFetch } from 'ruzo'
+// routes.ts
+import { GET, int } from 'ruzo'
 
-const routes = router(
-  get('/health', () => new Response('ok')),
-  group('/users/:userId',
-    get('/posts/:postId', (_request, ctx) => Response.json({
-      userId: ctx.params.userId,
-      postId: ctx.params.postId,
-    })),
-  ),
-)
-
-export default toFetch(routes)
+export const routes = {
+  projects: {
+    show: GET('/projects/:id', { id: int }),
+  },
+}
 ```
-
-The nested route matches `/users/42/posts/7`. Both parameter names are inferred from the patterns, including the group prefix.
-
-Call the application directly to exercise it without starting a server:
 
 ```ts
-import app from './app.ts'
+// controllers/projects.ts
+import { NotFound, Ok } from 'ruzo'
+import { Public } from '../actions.ts'
+import { Message, Project } from '../schemas.ts'
 
-const response = await app.fetch(
-  new Request('https://example.test/users/42/posts/7'),
-)
-
-console.log(await response.json()) // { userId: '42', postId: '7' }
+export const show = Public
+  .returns({ 200: Project, 404: Message })(({ id }: { id: number }, { services }) => {
+    const project = services.projects.find(id)
+    return project ? Ok(project) : NotFound({ message: 'No such project' })
+  })
 ```
 
-## Packages
+```ts
+// main.ts
+import { app } from 'ruzo'
+import { serve } from 'ruzo/serve'
+import { routes } from './routes.ts'
+import { createServices } from './services.ts'
 
-| Entry point | Contents | Guide |
-| --- | --- | --- |
-| `ruzo` | Routing, groups, middleware composition, context keys, the Fetch entry point, and the extension API | [Guide](https://slime21023.github.io/ruzo/guide/introduction) |
-| `ruzo/filters` | CORS, Bearer authentication, RFC 9457 problem details, request logging, body size limits, and message transformations | [Filters](https://slime21023.github.io/ruzo/filters/) |
-| `ruzo/contract` | Validated inputs with Standard Schema and OpenAPI 3.1.1 generation | [Contracts](https://slime21023.github.io/ruzo/contracts/) |
-| `ruzo/node` | Node.js HTTP/1.1 and HTTP/2 adapter, with lightweight requests and `FastResponse` | [Node.js](https://slime21023.github.io/ruzo/runtimes/#node-js) |
+const server = app({
+  routes,
+  controllers: { projects: () => import('./controllers/projects.ts') },
+  services: () => createServices(),
+})
+await serve(server, { port: 3000 })
+```
 
-## Runtimes
+A missing action, a parameter of the wrong type or an undeclared answer does not compile. [`examples/projects`](examples/projects) is a complete application with authentication, policies and OpenAPI.
 
-| Runtime | Application without env | Application with env |
-| --- | --- | --- |
-| Cloudflare Workers | `export default app` | `export default app` (Workers supplies `Env`) |
-| Deno | `Deno.serve(app.fetch)` | `Deno.serve((request) => app.fetch(request, env))` |
-| Bun | `export default app` | `Bun.serve({ fetch: (request) => app.fetch(request, env) })` |
-| Node.js | `createServer(toNodeListener(app))` | `createServer(toNodeListener(app, { env }))` |
+## Entry points
 
-See the [runtime guide](https://slime21023.github.io/ruzo/runtimes/) for details.
+| Import | Contents |
+| --- | --- |
+| `ruzo` | Routes, results, policies, the app and its extension points |
+| `ruzo/typebox` | Actions with TypeBox schemas |
+| `ruzo/standard-schema` | Actions with Zod and other Standard Schema libraries |
+| `ruzo/openapi` | Creating and serving an OpenAPI document |
+| `ruzo/serve` | Servers for Node.js and Bun |
+
+The `ruzo` command writes the OpenAPI document (`ruzo openapi`) and lists routes with their policies (`ruzo routes`).
 
 ## Development
 
 ```sh
 bun install
-bun run lint
-bun run typecheck
-bun run test
-bun run docs:dev   # documentation site at http://localhost:5173/ruzo/
+bun run check      # lint, types and tests on Node.js and Bun
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the hard rules, toolchain, repository layout, testing, and standards conformance. [AGENTS.md](AGENTS.md) records the project's core goals and architectural principles.
-
-[Architecture](docs/engineering/architecture.md) explains the components and request flow. [Design decisions](docs/engineering/decisions.md) records compatibility limits and tradeoffs.
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the structure and the rules. [AGENTS.md](AGENTS.md) records goals and principles.
 
 ## License
 

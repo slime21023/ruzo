@@ -4,66 +4,27 @@ const repository = 'https://github.com/slime21023/ruzo'
 
 export default defineConfig({
   title: 'Ruzo',
-  description: 'A small, portable HTTP routing and middleware library for TypeScript.',
+  description: 'A Play-style HTTP API framework for Node.js and Bun.',
   // Served from GitHub Pages at https://slime21023.github.io/ruzo/.
   base: '/ruzo/',
   cleanUrls: true,
   lastUpdated: true,
-  // Examples are embedded into pages with <<<; they are not pages themselves.
-  srcExclude: ['examples/**'],
   themeConfig: {
     nav: [
-      { text: 'Guide', link: '/guide/introduction', activeMatch: '/guide/' },
-      { text: 'Filters', link: '/filters/', activeMatch: '/filters/' },
-      { text: 'Contracts', link: '/contracts/', activeMatch: '/contracts/' },
-      { text: 'Runtimes', link: '/runtimes/', activeMatch: '/runtimes/' },
-      { text: 'Reference', link: '/reference/api', activeMatch: '/reference/' },
-      { text: 'Engineering', link: '/engineering/architecture', activeMatch: '/engineering/' },
+      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
       { text: 'Contributing', link: `${repository}/blob/main/CONTRIBUTING.md` },
     ],
     sidebar: [
       {
-        text: 'Engineering',
-        items: [
-          { text: 'Architecture', link: '/engineering/architecture' },
-          { text: 'Design decisions', link: '/engineering/decisions' },
-        ],
-      },
-      {
         text: 'Guide',
         items: [
-          { text: 'Introduction', link: '/guide/introduction' },
           { text: 'Getting started', link: '/guide/getting-started' },
-          { text: 'Routing', link: '/guide/routing' },
-          { text: 'Middleware', link: '/guide/middleware' },
-          { text: 'Runtimes', link: '/runtimes/' },
-        ],
-      },
-      {
-        text: 'Filters',
-        items: [
-          { text: 'Overview', link: '/filters/' },
-          { text: 'CORS', link: '/filters/cors' },
-          { text: 'Bearer authentication', link: '/filters/bearer-auth' },
-          { text: 'Problem details', link: '/filters/problem-details' },
-          { text: 'Request logging', link: '/filters/request-logger' },
-          { text: 'Body size limit', link: '/filters/body-limit' },
-          { text: 'Transformations', link: '/filters/transforms' },
-        ],
-      },
-      {
-        text: 'Contracts',
-        items: [
-          { text: 'Contracts', link: '/contracts/' },
-          { text: 'OpenAPI', link: '/contracts/openapi' },
-        ],
-      },
-      {
-        text: 'Reference',
-        items: [
-          { text: 'API', link: '/reference/api' },
-          { text: 'Routing rules', link: '/reference/routing' },
-          { text: 'Extension API', link: '/reference/extending' },
+          { text: 'Concepts', link: '/guide/concepts' },
+          { text: 'Actions', link: '/guide/actions' },
+          { text: 'Schemas', link: '/guide/schemas' },
+          { text: 'OpenAPI', link: '/guide/openapi' },
+          { text: 'Runtimes', link: '/guide/runtimes' },
+          { text: 'Extending', link: '/guide/extending' },
         ],
       },
     ],

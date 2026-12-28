@@ -1,28 +1,23 @@
 ---
 layout: home
-
 hero:
   name: Ruzo
-  text: HTTP routing and middleware for every runtime
-  tagline: Build HTTP services from small functions over the standard Request and Response.
+  text: HTTP APIs in the style of Play
+  tagline: A central route table, controllers that are plain ES modules, and actions that declare what they accept and answer.
   actions:
     - theme: brand
       text: Get started
       link: /guide/getting-started
     - theme: alt
-      text: Introduction
-      link: /guide/introduction
-    - theme: alt
-      text: GitHub
-      link: https://github.com/slime21023/ruzo
-
+      text: Concepts
+      link: /guide/concepts
 features:
-  - title: Just functions
-    details: Handlers take a Request and return a Response. Routers and middleware are functions too, so they combine the same way.
-  - title: Typed routes
-    details: Route parameters and the application environment are typed from your patterns and routers, with no annotations.
-  - title: Runs everywhere
-    details: The same application runs on Cloudflare Workers, Deno, Bun, and Node.js, with zero runtime dependencies.
-  - title: Batteries available
-    details: Optional CORS, authentication, error, logging, and body-limit filters, plus validated routes with OpenAPI generation.
+  - title: One place for every URL
+    details: The route table lists methods, paths and typed parameters. A controller that does not fit it is a compile error.
+  - title: Actions declare their answers
+    details: Bodies are checked on the way in and answers on the way out. Undeclared fields never leave the server.
+  - title: OpenAPI without extra work
+    details: The CLI writes the document from the same declarations. Your configuration decides whether to serve it.
+  - title: Node.js and Bun
+    details: The core uses only web-standard APIs. The same tests run on both runtimes.
 ---

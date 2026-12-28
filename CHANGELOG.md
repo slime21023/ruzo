@@ -4,7 +4,23 @@ All notable changes to this project are recorded here. The project follows [Sema
 
 ## Unreleased
 
+Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of the 0.1.0 API remains.
+
+### Added
+
+- A central route table with typed parameters, controllers as ES modules, and actions that declare access, body and answers.
+- Named policies, and `ruzo routes` to list them for every route.
+- `ruzo/typebox` and `ruzo/standard-schema` for schemas, `ruzo/openapi` and the `ruzo openapi` command for documents, and `ruzo/serve` for Node.js and Bun.
+- Extension points for filters, body formats and reply formats.
+
+### Removed
+
+- `ruzo/filters`, `ruzo/contract` and `ruzo/node`, and the benchmarks.
+- Direct support for Cloudflare Workers and Deno.
+
 ### Changed
+
+- Node.js 22.18 or later is required, because the CLI loads TypeScript files directly.
 
 - Renamed the package to `ruzo` and the GitHub repository to `ruzo`.
 

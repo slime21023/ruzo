@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "bun"]
+  },
+  "include": ["src/serve", "src/cli", "test/serve", "test/cli", "test/package", "examples", "*.config.ts"],
+  "exclude": []
+}

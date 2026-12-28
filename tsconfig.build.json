@@ -5,7 +5,8 @@
     "outDir": "dist",
     "rootDir": "src",
     "declaration": true,
-    "types": ["node"]
+    "types": ["node", "bun"],
+    "paths": {}
   },
   "include": ["src"],
   "exclude": []

@@ -1,25 +1,22 @@
 # Ruzo
 
-Ruzo is a small, portable HTTP routing and middleware library for TypeScript, published as `ruzo`. Its goal is to make HTTP services easy to compose, understand, and maintain while preserving native Web semantics.
+Ruzo is a Play-style HTTP API framework for TypeScript, published as `ruzo`. Its goal is to make HTTP API services easy to write, review and maintain.
 
 ## Core goals
 
-- Work consistently across Cloudflare Workers, Deno, Bun, and Node.js.
-- Keep the library lightweight, with zero runtime dependencies and a small public surface.
-- Provide strong type safety and useful inference without burdening application authors.
-- Make routing, composition, and failure behavior predictable and explicit.
-- Balance efficient request handling with correctness, readability, and maintainability.
+- Focus on HTTP API services. Ruzo offers no browser client and no page rendering.
+- Support Node.js and Bun. The core uses only WinterTC (ECMA-429) web APIs, so other conforming runtimes can call it; Workers and Deno are not supported directly.
+- Let the compiler catch mismatches between routes, controllers, services and answers.
+- Make it easy to see every URL, and who may call it.
+- Keep the core free of runtime dependencies.
 
 ## Architectural principles
 
-- Keep routing and middleware composition in a platform-neutral core based on Web standards.
-- Isolate runtime-specific integration in adapters; the core remains independent of them.
-- Build applications through composition, with clear responsibilities and explicit data flow.
-- Preserve native HTTP concepts and leave application lifecycle decisions to the application.
-- Add optional capabilities as independent extensions so the core stays focused.
+- Six concepts carry the design: Param, Route, Result, Action, Controller and App. Add to them only when an extension point cannot do the job.
+- Routes and actions do not know each other. They meet only in `app()`.
+- Actions declare and enforce access, bodies and answers. The route table holds only methods, URLs and parameters.
+- Controllers are ES modules. They receive services and never import connections.
+- Fail closed: unexpected values from a step or policy never count as a yes, and undeclared fields never leave the server when a schema is given.
+- New formats and cross-cutting behaviour use `BodyReader`, `ReplyWriter` and `Filter` rather than changes to the core.
 
-## Scope
-
-The core focuses on HTTP routing and middleware composition. Cross-cutting HTTP concerns and declarative contracts may extend it without becoming mandatory parts of every application.
-
-Application-specific validation, rendering, and file-system conventions remain application responsibilities. Design choices should favor the smallest abstraction that serves these goals.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the structure, module boundaries and checks.

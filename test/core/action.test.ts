@@ -1,0 +1,188 @@
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { Forbidden, GET, NoContent, NotFound, Ok, POST, Refusal, app, empty, json, policy, reply, withHeaders } from 'ruzo'
+import type { Action } from 'ruzo'
+import { actions } from 'ruzo/standard-schema'
+import { send } from './helpers.ts'
+
+interface Services { readonly names: readonly string[] }
+const { Public, authenticated } = actions<Services>()
+const User = authenticated('user', (request) => {
+  const name = request.headers.get('authorization')?.slice('Bearer '.length)
+  return name === undefined ? undefined : { name }
+})
+const Name = z.object({ name: z.string().min(1) })
+const input = { request: new Request('http://test/'), services: { names: ['ann'] } }
+
+/** Mounts one action at GET and POST /x. */
+function mount(action: Action<{}, Services>, onError: (error: unknown) => void = () => {}) {
+  const routes = { x: { get: GET('/x'), post: POST('/x') } }
+  const server = app({ routes, controllers: { x: { get: action, post: action } }, services: () => input.services, onError })
+  return { server, get: routes.x.get(), post: routes.x.post() }
+}
+
+describe('running an action without HTTP', () => {
+  it('returns the Result of its handler', async () => {
+    const find = Public.returns({ 200: Name, 404: json })(({ i }: { i: number }, { services }) => {
+      const name = services.names[i]
+      return name === undefined ? NotFound('none') : Ok({ name })
+    })
+
+    expect(await find.run({ i: 0 }, input)).toMatchObject({ status: 200, body: { name: 'ann' } })
+    expect(await find.run({ i: 9 }, input)).toMatchObject({ status: 404 })
+  })
+})
+
+describe('steps', () => {
+  it('run in order and stop at the first Result', async () => {
+    const later = vi.fn(() => undefined)
+    const action = Public.check(() => Forbidden('no')).check(later).returns({ 200: json, 403: json })(() => Ok(1))
+
+    expect(await action.run({}, input)).toMatchObject({ status: 403, body: 'no' })
+    expect(later).not.toHaveBeenCalled()
+  })
+
+  it('pass what refine loads to the steps after it', async () => {
+    const action = Public.refine(() => ({ a: 1 })).refine((_, { a }) => ({ b: a + 1 })).returns()((_, { a, b }) => Ok([a, b]))
+
+    expect(await action.run({}, input)).toMatchObject({ body: [1, 2] })
+  })
+
+  it.each([false, {}, { status: 403, body: 'no', headers: [] }])('fail closed when untyped code makes check() return %j', async (outcome) => {
+    const action = Public.check((() => outcome) as unknown as () => undefined).returns()(() => Ok(1))
+
+    await expect(action.run({}, input)).rejects.toThrow(TypeError)
+  })
+})
+
+describe('policies', () => {
+  const isAnn = policy('is-ann', ({ user }: { user: { name: string } }) => user.name === 'ann')
+  const { server, get } = mount(User.require(isAnn).returns()(() => Ok(1)))
+
+  it('answer 401 to strangers, 403 to others, and let the rest through', async () => {
+    expect((await send(server, get)).status).toBe(401)
+    expect((await send(server, get, { user: 'bob' })).status).toBe(403)
+    expect((await send(server, get, { user: 'ann' })).status).toBe(200)
+  })
+
+  it('can be tested by calling them', () => {
+    expect(isAnn.allows({ user: { name: 'bob' } }, {})).toBe(false)
+  })
+
+  it('refuse anything but true', async () => {
+    const action = Public.require(policy('odd', (() => 'yes') as never)).returns()(() => Ok(1))
+
+    expect(await action.run({}, input)).toBeInstanceOf(Refusal)
+  })
+})
+
+describe('body', () => {
+  const echo = mount(User.body(Name, { maxBytes: 50 }).returns()((_, { body }) => Ok(body)))
+
+  it('passes the checked value', async () => {
+    expect((await send(echo.server, echo.post, { user: 'ann', json: { name: 'n', extra: 1 } })).body).toEqual({ name: 'n' })
+  })
+
+  it('answers 422 and says where the problem is', async () => {
+    expect(await send(echo.server, echo.post, { user: 'ann', json: { name: '' } })).toMatchObject({
+      status: 422,
+      headers: expect.any(Headers),
+      body: { title: 'Unprocessable Content', status: 422, errors: [{ path: ['name'] }] },
+    })
+  })
+
+  it('answers 422 for text that is not JSON', async () => {
+    const response = await echo.server.fetch(new Request('http://test/x', {
+      method: 'POST', body: '{', headers: { 'content-type': 'application/json', authorization: 'Bearer ann' },
+    }))
+
+    expect(response.status).toBe(422)
+  })
+
+  it('answers 415 for another content type', async () => {
+    const headers = { 'content-type': 'text/plain' }
+
+    expect((await send(echo.server, echo.post, { user: 'ann', json: { name: 'n' }, headers })).status).toBe(415)
+  })
+
+  it('answers 413 above the limit, but only to signed-in users', async () => {
+    const large = { name: 'n'.repeat(100) }
+
+    expect((await send(echo.server, echo.post, { user: 'ann', json: large })).status).toBe(413)
+    expect((await send(echo.server, echo.post, { json: large })).status).toBe(401)
+  })
+
+  it('accepts a body of exactly the limit', async () => {
+    const wrapper = JSON.stringify({ name: '' }).length
+
+    expect((await send(echo.server, echo.post, { user: 'ann', json: { name: 'n'.repeat(50 - wrapper) } })).status).toBe(200)
+    expect((await send(echo.server, echo.post, { user: 'ann', json: { name: 'n'.repeat(51 - wrapper) } })).status).toBe(413)
+  })
+
+  it('uses the limit of the app, and 1 MiB without one', async () => {
+    const routes = { x: { post: POST('/x') } }
+    const controllers = { x: { post: Public.body(Name).returns()(() => Ok(1)) } }
+    const strict = app({ routes, controllers, services: () => input.services, maxBodyBytes: 20 })
+    const standard = app({ routes, controllers, services: () => input.services })
+    const sized = (length: number) => ({ json: { name: 'n'.repeat(length) } })
+
+    expect((await send(strict, routes.x.post(), sized(20))).status).toBe(413)
+    expect((await send(standard, routes.x.post(), sized(1_000_000))).status).toBe(200)
+    expect((await send(standard, routes.x.post(), sized(1_100_000))).status).toBe(413)
+  })
+
+  it('can be read only once', () => {
+    expect(() => Public.body(Name).body(Name)).toThrow(TypeError)
+  })
+})
+
+describe('answers', () => {
+  it('drop fields that the schema does not declare', async () => {
+    const row = { name: 'n', secret: 's' }
+    const { server, get } = mount(Public.returns({ 200: Name })(() => Ok(row)))
+
+    expect((await send(server, get)).body).toEqual({ name: 'n' })
+  })
+
+  it('default to any JSON, unchecked', async () => {
+    const { server, get } = mount(Public.returns()(() => Ok({ any: [1, null] })))
+
+    expect((await send(server, get)).body).toEqual({ any: [1, null] })
+  })
+
+  it('may have no content', async () => {
+    const { server, get } = mount(Public.returns({ 204: empty })(() => NoContent()))
+    const { status, headers, body } = await send(server, get)
+
+    expect([status, headers.get('content-type'), body]).toEqual([204, null, undefined])
+  })
+
+  it('carry extra headers, also repeated ones', async () => {
+    const { server, get } = mount(Public.returns()(() =>
+      withHeaders(Ok(1), ['cache-control', 'no-store'], ['set-cookie', 'a=1'], ['set-cookie', 'b=2'], ['Content-Type', 'application/geo+json'])))
+    const { headers } = await send(server, get)
+
+    expect(headers.get('cache-control')).toBe('no-store')
+    expect(headers.getSetCookie()).toEqual(['a=1', 'b=2'])
+    expect(headers.get('content-type')).toBe('application/geo+json')
+  })
+
+  it.each([
+    ['an undeclared status', Public.returns()((() => reply(202, 1)) as never)],
+    ['a body that does not fit', Public.returns({ 200: Name })((() => Ok({ name: 5 })) as never)],
+    ['nothing', Public.returns()((() => undefined) as never)],
+    ['undefined as JSON', Public.returns()(() => Ok(undefined))],
+  ])('become a reported 500 when the handler returns %s', async (_, action) => {
+    const errors: unknown[] = []
+    const { server, get } = mount(action, (error) => errors.push(error))
+
+    expect((await send(server, get)).body).toEqual({ title: 'Internal Server Error', status: 500 })
+    expect(errors).toHaveLength(1)
+  })
+})
+
+describe('schemas of another library', () => {
+  it('are refused when the action is defined', () => {
+    expect(() => Public.body({ type: 'object' } as never)).toThrow(TypeError)
+  })
+})

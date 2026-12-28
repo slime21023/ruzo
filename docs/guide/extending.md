@@ -4,7 +4,7 @@ The core has three extension points. None of them needs a change in Ruzo.
 
 ## Filters
 
-A filter wraps every request. `target` names the matched action, or is undefined when no route matched.
+Common needs such as CORS are covered by [`ruzo/filters`](./filters). A filter wraps every request. `target` names the matched action, or is undefined when no route matched.
 
 ```ts
 import type { Filter } from 'ruzo'

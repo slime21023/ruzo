@@ -59,6 +59,7 @@ A missing action, a parameter of the wrong type or an undeclared answer does not
 | `ruzo/typebox` | Actions with TypeBox schemas |
 | `ruzo/standard-schema` | Actions with Zod and other Standard Schema libraries |
 | `ruzo/openapi` | Creating and serving an OpenAPI document |
+| `ruzo/filters` | CORS, request ids, access log and security headers |
 | `ruzo/formats` | Raw streams as bodies and answers |
 | `ruzo/serve` | Servers for Node.js and Bun |
 

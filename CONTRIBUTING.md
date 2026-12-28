@@ -24,11 +24,12 @@ src/
   core/        routes, actions, app and extension points
   schema/      entries `ruzo/typebox` and `ruzo/standard-schema`
   openapi/     entry `ruzo/openapi`
+  filters/     entry `ruzo/filters`
   formats/     entry `ruzo/formats`
   serve/       entry `ruzo/serve`: node.ts and bun.ts
   cli/         the `ruzo` command
 test/
-  core/ schema/ openapi/ formats/ serve/ cli/   run on Node.js and Bun
+  core/ schema/ openapi/ filters/ formats/ serve/ cli/   run on Node.js and Bun
   types/       what must and must not compile
   package/     the packed package, installed into a copy of the example
 examples/projects/   a complete app, also used by tests and documentation
@@ -38,7 +39,7 @@ docs/                VitePress site
 ## Module boundaries
 
 - `core` imports nothing outside `core`.
-- `schema`, `openapi` and `formats` import only `core`. `cli` may import `openapi`.
+- `schema`, `openapi`, `filters` and `formats` import only `core`. `cli` may import `openapi`.
 - `serve` imports nothing else; it needs only the shape of `fetch`.
 - Only `serve` and `cli` may use Node.js or Bun APIs.
 

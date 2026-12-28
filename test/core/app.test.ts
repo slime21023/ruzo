@@ -79,6 +79,16 @@ describe('services', () => {
 })
 
 describe('errors', () => {
+  it('answer 400 to a URL without a host, which Bun passes when the client sent an invalid one', async () => {
+    const request = new Request('http://test/one')
+    Object.defineProperty(request, 'url', { value: '/one' })
+    const onError = vi.fn()
+    const response = await createApp({ routes, controllers: { a: controller }, services, onError }).fetch(request)
+
+    expect([response.status, await response.json()]).toEqual([400, { title: 'Bad Request', status: 400 }])
+    expect(onError).not.toHaveBeenCalled()
+  })
+
   it('are reported and answered without their message', async () => {
     const onError = vi.fn()
     const server = createApp({ routes, controllers: { a: controller }, services, onError })

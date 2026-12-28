@@ -1,6 +1,6 @@
 import { once } from 'node:events'
 import { connect } from 'node:net'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { serve } from 'ruzo/serve'
 import type { Server } from 'ruzo/serve'
 
@@ -115,6 +115,24 @@ describe('serve', () => {
     const answer = await sendRaw(url, 'GET //evil.example/a HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n')
 
     expect(answer).toContain('"//evil.example/a"')
+  })
+
+  it('answers 400 to an invalid host without calling the app', async () => {
+    const handler = vi.fn(() => new Response())
+    const answer = await sendRaw(await start(handler), 'GET / HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n')
+
+    expect(answer).toMatch(/^HTTP\/1\.1 400 /)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('reports a failure of the app and answers 500 without details', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    onTestFinished(() => log.mockRestore())
+    const failure = new Error('private detail')
+    const response = await fetch(await start(() => { throw failure }))
+
+    expect([response.status, await response.text()]).toEqual([500, ''])
+    expect(log).toHaveBeenCalledExactlyOnceWith(failure)
   })
 
   it('aborts the request signal when the client leaves', async () => {

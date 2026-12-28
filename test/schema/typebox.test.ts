@@ -58,6 +58,22 @@ describe('undeclared fields', () => {
     expect(await write(schema, { a: 1, secret: 1, b: [{ c: 2, secret: 1 }] })).toEqual({ a: 1, b: [{ c: 2 }] })
   })
 
+  const Inner = Type.Object({ a: Type.Number() })
+  const Coded = Type.Codec(Inner).Decode((value) => value).Encode((value) => value)
+  const dirty = { a: 1, secret: 1 }
+
+  it.each<[string, TSchema, unknown, unknown]>([
+    ['a union', Type.Union([Inner, Type.Null()]), dirty, { a: 1 }],
+    ['a list of unions', Type.Array(Type.Union([Inner, Type.Null()])), [dirty, null], [{ a: 1 }, null]],
+    ['an intersection', Type.Intersect([Inner, Type.Object({ b: Type.Number() })]), { ...dirty, b: 2 }, { a: 1, b: 2 }],
+    ['a record', Type.Record(Type.String(), Inner), { x: dirty }, { x: { a: 1 } }],
+    ['a codec', Coded, dirty, { a: 1 }],
+    ['a union with a codec', Type.Union([Coded, Type.Null()]), dirty, { a: 1 }],
+  ])('are removed inside %s, also when nested', async (_name, schema, value, clean) => {
+    expect(await write(schema, value)).toEqual(clean)
+    expect(await write(Type.Object({ id: Type.Integer(), nested: schema }), { id: 1, nested: value })).toEqual({ id: 1, nested: clean })
+  })
+
   it('are refused when the schema forbids them', async () => {
     const strict = Type.Object({ a: Type.Number() }, { additionalProperties: false })
 
@@ -102,7 +118,7 @@ it('gives the same answers as TypeBox itself', async () => {
     id: fc.integer(),
     tags: fc.array(fc.string(), { maxLength: 3 }),
     owner: fc.tuple(extra, fc.string()).map(([rest, name]) => ({ ...rest, name })),
-    either: fc.oneof(fc.constant(null), fc.integer().map((a) => ({ a }))),
+    either: fc.oneof(fc.constant(null), fc.tuple(extra, fc.integer()).map(([rest, a]) => ({ ...rest, a }))),
     scores: fc.dictionary(fc.string(), fc.integer(), { maxKeys: 3, noNullPrototype: true }),
   }, { requiredKeys: ['id', 'owner', 'either', 'scores'], noNullPrototype: true })
 

@@ -1,11 +1,14 @@
 import { once } from 'node:events'
 import { connect } from 'node:net'
+import { networkInterfaces } from 'node:os'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { serve } from 'ruzo/serve'
 import type { Server } from 'ruzo/serve'
 
 // Runs on Node.js and Bun; both servers must behave the same.
 let server: Server | undefined
+/** Some containers have none. */
+const hasIPv6 = Object.values(networkInterfaces()).flat().some((address) => address?.address === '::1')
 afterEach(() => server?.close())
 
 async function start(handle: (request: Request) => Response | Promise<Response>): Promise<string> {
@@ -117,6 +120,47 @@ describe('serve', () => {
     expect(answer).toContain('"//evil.example/a"')
   })
 
+  it('answers 400 to a target that is no path', async () => {
+    const handler = vi.fn(() => new Response())
+    const answer = await sendRaw(await start(handler), 'OPTIONS * HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n')
+
+    expect(answer).toMatch(/^HTTP\/1\.1 400 /)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('answers the next request of a connection when the app did not read a body', async () => {
+    const url = await start(async (request) => {
+      await new Promise((resolve) => setTimeout(resolve, 20)) // Until the body has arrived; an earlier answer ends the connection.
+      return new Response(new URL(request.url).pathname)
+    })
+    const post = (path: string) => `POST ${path} HTTP/1.1\r\nHost: h\r\nContent-Length: 4\r\n\r\ntext`
+    const socket = connect(Number(new URL(url).port), '127.0.0.1')
+    onTestFinished(() => { socket.destroy() })
+    let received = ''
+    socket.on('data', (chunk) => { received += String(chunk) })
+
+    socket.write(post('/first'))
+    await expect.poll(() => received).toContain('/first')
+    socket.write(post('/second'))
+    await expect.poll(() => received).toContain('/second')
+  })
+
+  // Bun keeps the connection and skips the rest of the body itself.
+  it.skipIf(process.versions.bun)('closes the connection after answering before the whole body arrived', async () => {
+    const url = await start(() => new Response(null, { status: 413 }))
+    const answer = await sendRaw(url, 'POST / HTTP/1.1\r\nHost: h\r\nContent-Length: 100\r\n\r\nstart')
+
+    expect(answer).toMatch(/^HTTP\/1\.1 413 /)
+    expect(answer).toMatch(/^connection: close\r$/im)
+  }, 2000)
+
+  it.skipIf(!hasIPv6)('names an IPv6 address so that it can be requested', async () => {
+    server = await serve({ fetch: async () => new Response('ok') }, { port: 0, hostname: '::1' })
+
+    expect(server.url).toMatch(/^http:\/\/\[::1\]:\d+$/)
+    expect(await (await fetch(server.url)).text()).toBe('ok')
+  })
+
   it('answers 400 to an invalid host without calling the app', async () => {
     const handler = vi.fn(() => new Response())
     const answer = await sendRaw(await start(handler), 'GET / HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n')
@@ -170,6 +214,23 @@ describe('serve', () => {
     await closed
     await expect(fetch(url)).rejects.toThrow()
   })
+
+  it('does not wait for a connection that the client keeps open after its last answer', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    const { promise: started, resolve: markStarted } = Promise.withResolvers<void>()
+    const url = await start(async () => {
+      markStarted()
+      await promise
+      return new Response('done')
+    })
+    const answer = sendRaw(url, 'GET / HTTP/1.1\r\nHost: h\r\nConnection: keep-alive\r\n\r\n')
+    await started
+    const closed = server?.close()
+    resolve()
+
+    await closed
+    expect(await answer).toContain('done')
+  }, 2000)
 
   it('does not let unused connections hold up close()', async () => {
     const url = await start(() => new Response())

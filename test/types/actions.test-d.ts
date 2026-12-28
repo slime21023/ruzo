@@ -152,6 +152,26 @@ describe('returns', () => {
     expectTypeOf(guarded.returns({ 200: json }))
       .toEqualTypeOf<'returns() must also declare what an earlier step answers with status 403'>()
     guarded.returns({ 200: json, 403: Message }).handle(() => Ok(1))
+
+    const loaded = Public.load(async ({ services }) => {
+      const item = services.find(1)
+      return item ? { item } : NotFound({ message: 'none' })
+    })
+    expectTypeOf(loaded.returns({ 200: json }))
+      .toEqualTypeOf<'returns() must also declare what an earlier step answers with status 404'>()
+    loaded.returns({ 200: json, 404: Message }).handle(({ item }) => Ok(item.id))
+  })
+
+  it('accepts only declared answers from asynchronous handlers and checks too', () => {
+    Public.returns({ 200: Message }).handle(async () => Ok({ message: '' }))
+    // @ts-expect-error the body does not fit
+    Public.returns({ 200: Message }).handle(async () => Ok({ text: '' }))
+    // @ts-expect-error 404 is not declared
+    Public.returns({ 200: Message }).handle(async () => NotFound({ message: '' }))
+
+    const guarded = Public.check(async ({ services }) => services.find(1) ? undefined : Forbidden({ message: 'no' }))
+    expectTypeOf(guarded.returns({ 200: json }))
+      .toEqualTypeOf<'returns() must also declare what an earlier step answers with status 403'>()
   })
 })
 

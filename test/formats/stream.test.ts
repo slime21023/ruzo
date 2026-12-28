@@ -101,6 +101,17 @@ describe('stream as a body', () => {
     expect(await send('image/png', null)).toEqual([201, ''])
   })
 
+  it.each([
+    ['image/*', 'IMAGE/PNG; a=b', 201], ['image/*', 'imagex/png', 415], ['image/*', 'image', 415], ['image/*', undefined, 415],
+    ['*/*', 'text/plain', 201], ['*/*', undefined, 201],
+  ])('declared as %s answers %s with %i', async (declared, sent, status) => {
+    const { app: server } = create(Public.body(stream(declared)).returns({ 201: json }).handle(() => Created(1)), POST('/') as never)
+    const headers: Record<string, string> = sent === undefined ? {} : { 'content-type': sent }
+    const response = await server.fetch(new Request('http://test/', { method: 'POST', body: new Uint8Array([1]), headers }))
+
+    expect(response.status).toBe(status)
+  })
+
   it('has its content type and size checked', async () => {
     expect(await send('text/plain', 'abc')).toEqual([415, expect.anything()])
     expect(await send('image/png', 'abcdef')).toEqual([413, expect.anything()])

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { GET, Ok, POST, createApp, int, str, json } from 'ruzo'
+import { DELETE, GET, Ok, PATCH, POST, PUT, createApp, int, str, json } from 'ruzo'
 import { createActions } from 'ruzo/standard-schema'
 import { send } from './helpers.ts'
 
@@ -49,6 +49,23 @@ describe('defining a route', () => {
 
     expect((await send(server, routes.a.create())).body).toBe('create')
     expect((await send(server, routes.a.show({ id: '1' }))).body).toBe('show')
+  })
+})
+
+describe('methods', () => {
+  const routes = { a: { get: GET('/x'), post: POST('/x'), put: PUT('/x'), patch: PATCH('/x'), remove: DELETE('/x') } }
+  const answer = (name: string) => Public.returns({ 200: json }).handle(() => Ok(name))
+  const server = createApp({
+    routes,
+    controllers: { a: { get: answer('get'), post: answer('post'), put: answer('put'), patch: answer('patch'), remove: answer('remove') } },
+    services: () => ({}),
+  })
+
+  it.each([
+    ['GET', 'get'], ['POST', 'post'], ['PUT', 'put'], ['PATCH', 'patch'], ['DELETE', 'remove'],
+  ] as const)('lead a %s request to its own action', async (method, name) => {
+    expect(routes.a[name]()).toEqual({ method, url: '/x' })
+    expect((await send(server, { method, url: '/x' })).body).toBe(name)
   })
 })
 

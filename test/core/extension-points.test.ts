@@ -204,6 +204,33 @@ describe('a custom BodyReader', () => {
   })
 })
 
+describe('a BodyReader that fails', () => {
+  const failure = new Error('disk full')
+  const read = vi.fn<() => Promise<never>>(async () => { throw failure })
+  const onError = vi.fn<() => void>()
+  const failing: BodyReader<string> = { describe: () => ({ contentType: 'text/plain', schema: {} }), read }
+  const app = createApp({
+    routes: { a: { save: POST('/save') } },
+    controllers: { a: { save: Public.body(failing, { maxBytes: 5 }).returns({ 200: json }).handle(({ body }) => Ok(body)) } },
+    services: () => ({}),
+    onError,
+  })
+  const save = async (body: string, headers: Record<string, string> = {}) =>
+    (await app.fetch(new Request('http://test/save', { method: 'POST', body, headers: { 'content-type': 'text/plain', ...headers } }))).status
+
+  it('is reported as a 500 and not mistaken for a body that is too large', async () => {
+    expect(await save('small')).toBe(500)
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure, expect.anything())
+  })
+
+  it('is not asked when the client announces too much', async () => {
+    read.mockClear()
+
+    expect(await save('123456', { 'content-length': '6' })).toBe(413)
+    expect(read).not.toHaveBeenCalled()
+  })
+})
+
 it('custom formats appear in OpenAPI', async () => {
   const document = await openapi({ app: createServer(), info: { title: 't', version: '1' } })
 

@@ -32,7 +32,14 @@ describe('controllers', () => {
   it('make operations() fail when an action is missing', async () => {
     const server = createApp({ routes, controllers: { a: { one: controller.one } as never }, services })
 
-    await expect(server.operations()).rejects.toThrow('a.boom has no action')
+    await expect(server.operations()).rejects.toThrow('a.boom has no action for GET /boom')
+  })
+
+  it('make operations() report both sides of a renamed action', async () => {
+    const renamed = { one: controller.one, bomo: controller.boom }
+    const server = createApp({ routes, controllers: { a: renamed as never }, services })
+
+    await expect(server.operations()).rejects.toThrow('a.boom has no action for GET /boom\na.bomo is an action without a route')
   })
 
   it('make operations() fail when an action has no route', async () => {

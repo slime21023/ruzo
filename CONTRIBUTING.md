@@ -42,7 +42,7 @@ docs/                VitePress site
 ## Module boundaries
 
 - `core` imports nothing outside `core`.
-- `schema`, `openapi`, `filters`, `formats`, `web` and `static` import only `core`. `cli` may import `openapi`.
+- `schema`, `openapi`, `filters`, `formats`, `web` and `static` import only `core`. `cli` may import `openapi` and `serve`.
 - `serve` imports nothing else; it needs only the shape of `fetch`.
 - Only `serve`, `static` and `cli` may use Node.js or Bun APIs.
 

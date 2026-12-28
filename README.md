@@ -65,7 +65,7 @@ A missing action, a parameter of the wrong type or an undeclared answer does not
 | `ruzo/static` | Files such as style sheets, on Node.js and Bun |
 | `ruzo/serve` | Servers for Node.js and Bun |
 
-The `ruzo` command writes the OpenAPI document (`ruzo openapi`) and lists routes with their policies (`ruzo routes`).
+The `ruzo` command serves an app during development (`ruzo dev`), writes the OpenAPI document (`ruzo openapi`) and lists routes with their policies (`ruzo routes`).
 
 ## Development
 

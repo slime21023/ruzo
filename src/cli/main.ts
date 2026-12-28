@@ -6,12 +6,16 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { openapi } from '../openapi/document.ts'
 import type { OpenApiConfig } from '../openapi/document.ts'
+import { runDev } from './dev/run-dev.ts'
 import { formatRoutes } from './format-routes.ts'
 
 const USAGE = `Usage:
+  ruzo dev [app] [--port <number>]                 Serve the app, reload it on every change and check its types
+           [--project <tsconfig>] [--no-typecheck]
   ruzo openapi [config] [--out <file>] [--check]   Write the OpenAPI document, or check that it is up to date
   ruzo routes [config]                             List every route with its action, access and policies
 
+The app defaults to app.ts and the port to PORT, then 3000.
 The config defaults to openapi.config.ts, then openapi.config.js.`
 
 const EXIT_OUT_OF_DATE = 1
@@ -49,12 +53,15 @@ async function runOpenApi(config: OpenApiConfig, out: string, isCheck: boolean):
 }
 
 async function main(args: string[]): Promise<number> {
-  const { positionals: [command, configPath], values } = parseArgs({
+  const { positionals: [command, path], values } = parseArgs({
     args,
     allowPositionals: true,
     options: {
       out: { type: 'string', default: 'openapi.json' },
       check: { type: 'boolean', default: false },
+      port: { type: 'string', default: process.env.PORT || '3000' },
+      project: { type: 'string', default: 'tsconfig.json' },
+      'no-typecheck': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
@@ -62,9 +69,12 @@ async function main(args: string[]): Promise<number> {
     console.log(USAGE)
     return 0
   }
-  if (command === 'openapi') return runOpenApi(await loadConfig(configPath), values.out, values.check)
+  if (command === 'dev') {
+    return runDev({ entry: path, port: values.port, project: values.project, typecheck: !values['no-typecheck'] })
+  }
+  if (command === 'openapi') return runOpenApi(await loadConfig(path), values.out, values.check)
   if (command === 'routes') {
-    console.log(formatRoutes(await (await loadConfig(configPath)).app.operations()))
+    console.log(formatRoutes(await (await loadConfig(path)).app.operations()))
     return 0
   }
   console.error(USAGE)

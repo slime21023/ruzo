@@ -19,6 +19,7 @@ export default defineConfig({
         text: 'Guide',
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
+          { text: 'Development', link: '/guide/development' },
           { text: 'Concepts', link: '/guide/concepts' },
           { text: 'Actions', link: '/guide/actions' },
           { text: 'Schemas', link: '/guide/schemas' },

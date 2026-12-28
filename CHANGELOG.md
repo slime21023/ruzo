@@ -2,9 +2,9 @@
 
 All notable changes to this project are recorded here. The project follows [Semantic Versioning](https://semver.org/); while the version is `0.x`, minor versions may contain breaking changes.
 
-## Unreleased
+## 0.1.0-beta.0 (2026-12-28)
 
-Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of the 0.1.0 API remains.
+The first version on npm, as a preview under the tag `beta`. Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of the `oleojs` 0.1.0 API remains.
 
 ### Added
 
@@ -32,9 +32,9 @@ Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of t
 
 - Renamed the package to `ruzo` and the GitHub repository to `ruzo`.
 
-## 0.1.0 (2026-11-03)
+## `oleojs` 0.1.0 (2026-11-03)
 
-First release.
+The first release under the earlier name, which is not on npm.
 
 ### `oleojs`
 

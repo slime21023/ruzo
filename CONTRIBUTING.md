@@ -64,6 +64,13 @@ A new function that users provide gets the cases in `UNEXPECTED` of `test/core/a
 
 Tests use Vitest, never `bun test`, and import the package by name. Test behaviour through the public API. Properties use fast-check with a fixed seed; to explore further, change the seed temporarily.
 
+## Releasing
+
+1. In a pull request, set `version` in `package.json` and name the `Unreleased` section of the changelog after it, with the date.
+2. After merging, on a clean `main`, run `bun install --frozen-lockfile`, `bun run check` and `bun run test:package`.
+3. Run `npm publish --tag beta` for a preview, or `npm publish` for a stable version. `prepack` builds `dist/`. A published version can never be replaced.
+4. Tag the commit `v<version>` and push the tag.
+
 ## Examples in the documentation
 
 `bun run typecheck` compiles every TypeScript example, so write them as files in `docs/code/<page>/` and never in the Markdown. The guide includes them with `<<< @/code/actions/policy.ts#snippet`. Only the part between `// #region snippet` and `// #endregion snippet` is shown; put what the example takes for granted, such as `routes`, before it.

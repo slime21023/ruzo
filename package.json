@@ -1,6 +1,6 @@
 {
   "name": "ruzo",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.0",
   "description": "Ruzo: a Play-style HTTP API framework for Node.js and Bun",
   "license": "MIT",
   "keywords": [
@@ -27,7 +27,7 @@
     "dist"
   ],
   "bin": {
-    "ruzo": "./dist/cli/main.js"
+    "ruzo": "dist/cli/main.js"
   },
   "exports": {
     ".": {

@@ -4,7 +4,7 @@ Ruzo is a framework for HTTP APIs and server-rendered pages in TypeScript, in th
 
 **Documentation: https://slime21023.github.io/ruzo/**
 
-> Ruzo is being redesigned and is not published on npm yet.
+> Ruzo is a preview: every release may contain breaking changes. Install it with `npm install ruzo@beta`.
 
 ## A quick look
 

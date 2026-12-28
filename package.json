@@ -46,6 +46,10 @@
       "types": "./dist/openapi/index.d.ts",
       "default": "./dist/openapi/index.js"
     },
+    "./filters": {
+      "types": "./dist/filters/index.d.ts",
+      "default": "./dist/filters/index.js"
+    },
     "./serve": {
       "types": "./dist/serve/node.d.ts",
       "bun": "./dist/serve/bun.js",

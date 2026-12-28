@@ -35,12 +35,25 @@ An exception in an action does not stop the app. It is answered with the app's o
 
 `ruzo dev` runs the `tsc` of your project with your `tsconfig.json`. Every error in it counts, also in tests. To leave files out, pass another configuration with `--project`. Projects without TypeScript need `--no-typecheck`.
 
+## Settings in .env
+
+Every `ruzo` command loads `.env` from the current directory. Variables that are already set win, so `PORT=4000 npx ruzo dev` works as expected. A change of `.env` reloads the app, but a new `PORT` for `ruzo dev` itself needs a restart.
+
+In production, `main.ts` runs without the CLI. Ask Node.js to load the file, or set the variables on the server:
+
+```sh
+node --env-file-if-exists=.env main.ts   # Bun loads .env by itself
+```
+
+Node.js reads only `.env`. Bun also reads files such as `.env.local`, and replaces `$NAME` in values. Use neither if your app runs on both.
+
+Keep `.env` out of version control when it holds secrets.
+
 ## What causes a reload
 
-Changes to `.ts`, `.js` and `.json` files below the current directory, including `.mts`, `.cts`, `.mjs` and `.cjs`. `node_modules`, `dist`, `coverage` and names that start with a dot are ignored. The terminal shows which file changed.
+Changes to `.env`, and to `.ts`, `.js` and `.json` files below the current directory, including `.mts`, `.cts`, `.mjs` and `.cjs`. `node_modules`, `dist`, `coverage` and names that start with a dot are ignored. The terminal shows which file changed.
 
 - Every reload starts a new process, so data kept in memory is lost.
 - Requests wait during a reload and are then answered by the new code. A `GET` that a reload cuts off runs again; other methods are answered with 502.
-- After changing `.env`, start `ruzo dev` again.
 - Some drives send no notifications, such as Windows drives in WSL. There, `ruzo dev` finds a change at the next request rather than when you save. Windows drives are also much slower in WSL, so keep the project in the Linux file system.
 - Files outside the current directory, such as other packages of a monorepo, are not watched.

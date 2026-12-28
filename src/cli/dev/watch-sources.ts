@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync, watch } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
+import { isEnvFile } from '../env-file.ts'
 
 const IGNORED_NAMES = new Set(['node_modules', 'dist', 'coverage'])
 /** Editors and formatters often write a file several times in a row. */
@@ -26,6 +27,7 @@ interface Snapshot {
 
 const isIgnored = (name: string): boolean => name.startsWith('.') || IGNORED_NAMES.has(name)
 const isSource = (name: string): boolean => /\.(?:[cm]?[jt]s|json)$/.test(name)
+const isEnvFileIn = (root: string, path: string): boolean => dirname(path) === root && isEnvFile(basename(path))
 
 function readStamp(path: string): string | undefined {
   const stats = statSync(path, { throwIfNoEntry: false })
@@ -51,8 +53,8 @@ function isDirectory(path: string): boolean {
 }
 
 /**
- * Watches the source files below a directory. It watches directories rather than files, because many editors save by
- * putting a new file in place of the old one, and a watcher of the old file would then see nothing more.
+ * Watches the source files below a directory, and `.env` in it. It watches directories rather than files, because many
+ * editors save by putting a new file in place of the old one, and a watcher of the old file would then see nothing more.
  */
 export function watchSources(root: string, { onTouch, onSettled }: SourceListener): Sources {
   const known = new Map<string, Snapshot>()
@@ -105,14 +107,19 @@ export function watchSources(root: string, { onTouch, onSettled }: SourceListene
   const scan = (directory: string, onFile: (path: string) => void): void => {
     if (!isRecursive) addWatcher(directory, false)
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (isIgnored(entry.name)) continue
       const path = join(directory, entry.name)
+      if (!entry.isDirectory() && isEnvFileIn(root, path)) onFile(path)
+      if (isIgnored(entry.name)) continue
       if (entry.isDirectory()) scan(path, onFile)
       else if (isSource(entry.name)) onFile(path)
     }
   }
 
   const notice = (path: string): void => {
+    if (isEnvFileIn(root, path) && !isDirectory(path)) {
+      touch(path)
+      return
+    }
     if (relative(root, path).split(sep).some(isIgnored)) return
     if (isDirectory(path)) {
       try {

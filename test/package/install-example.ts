@@ -17,9 +17,7 @@ export function installExample(): string {
   const project = mkdtempSync(join(realpathSync(tmpdir()), 'ruzo-package-'))
   cpSync(join(root, 'examples/projects'), project, { recursive: true })
   writeFileSync(join(project, 'package.json'), '{ "type": "module" }')
-  writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({
-    compilerOptions: { module: 'NodeNext', strict: true, noEmit: true, allowImportingTsExtensions: true, resolveJsonModule: true, types: ['node'] },
-  }))
+  cpSync(join(root, 'docs/snippets/tsconfig.json'), join(project, 'tsconfig.json')) // The one that users are told to create.
   // Through a shell, because npm is a script on Windows.
   const packed = execSync(`npm pack --ignore-scripts --silent --pack-destination "${project}"`, { cwd: root, encoding: 'utf8' }).trim()
   const packages = ['typebox', 'typescript', '@types/node']

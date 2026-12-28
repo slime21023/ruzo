@@ -12,6 +12,8 @@ export interface DevOptions {
   readonly port: string
   readonly project: string
   readonly typecheck: boolean
+  /** The variables for the app, without those of `.env`, which it reads itself. */
+  readonly env: NodeJS.ProcessEnv
 }
 
 const DEFAULT_ENTRIES = ['app.ts', 'app.js', 'src/app.ts', 'src/app.js']
@@ -57,6 +59,7 @@ export async function runDev(options: DevOptions): Promise<number> {
   const supervisor = createSupervisor({
     root,
     entry,
+    env: options.env,
     checkTypes: check,
     onReload: (changed) => console.log(`\n↻ ${changed.join(', ')}`),
     onState(state, durationMs) {

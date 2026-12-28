@@ -1,5 +1,6 @@
 // The child process of `ruzo dev`: serves one version of the app and tells the parent how that went.
 import { pathToFileURL } from 'node:url'
+import { loadEnvFile } from '../env-file.ts'
 import { describeError } from './describe-error.ts'
 
 export type RunnerMessage =
@@ -23,6 +24,7 @@ process.on('disconnect', () => process.exit()) // The parent is gone, so nobody 
 process.on('uncaughtExceptionMonitor', (error) => void send({ kind: 'failed', text: describeError(error) }))
 
 try {
+  loadEnvFile()
   const app = await loadApp(process.argv[2] ?? '')
   const { serve } = await (process.versions.bun ? import('../../serve/bun.ts') : import('../../serve/node.ts'))
   const { url } = await serve(app, { port: 0, hostname: '127.0.0.1' })

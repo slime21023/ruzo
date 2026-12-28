@@ -17,8 +17,8 @@ export interface AppProcess {
 }
 
 /** Starts one version of the app. Each gets a process of its own, because loaded ES modules cannot be unloaded. */
-export function startApp(entry: string, root: string): AppProcess {
-  const child = spawn(process.execPath, [RUNNER, entry], { cwd: root, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] })
+export function startApp(entry: string, root: string, env: NodeJS.ProcessEnv): AppProcess {
+  const child = spawn(process.execPath, [RUNNER, entry], { cwd: root, env, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] })
   const listening = Promise.withResolvers<string | undefined>()
   const ended = Promise.withResolvers<Problem>()
   let hasListened = false

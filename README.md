@@ -61,7 +61,7 @@ A missing action, a parameter of the wrong type or an undeclared answer does not
 | `ruzo/openapi` | Creating and serving an OpenAPI document |
 | `ruzo/filters` | CORS, request ids, access log and security headers |
 | `ruzo/formats` | Forms, file uploads and raw streams |
-| `ruzo/web` | HTML pages, redirects and error pages |
+| `ruzo/web` | HTML pages, redirects, error pages and cookie sessions |
 | `ruzo/serve` | Servers for Node.js and Bun |
 
 The `ruzo` command writes the OpenAPI document (`ruzo openapi`) and lists routes with their policies (`ruzo routes`).

@@ -6,6 +6,8 @@ import type { State, Supervisor } from './supervisor.ts'
 
 /** After this long, a page says that the app is still starting. */
 const PATIENCE_MS = 10_000
+/** How often an open page looks for changes that the system did not report. */
+const CHECK_MS = 500
 const LOCAL_HOST = /^(?:(?:[\w-]+\.)*localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i
 
 const isSafe = (method: string | undefined): boolean => method === 'GET' || method === 'HEAD'
@@ -28,6 +30,8 @@ export function createDevServer(supervisor: Supervisor, root: string): Server {
     }
     const changed = supervisor.changed()
     out.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+    const checks = setInterval(supervisor.check, CHECK_MS)
+    out.on('close', () => clearInterval(checks))
     out.write(renderPage(heading, problems ?? [], root))
     await changed
     out.end(RELOAD)

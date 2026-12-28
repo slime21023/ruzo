@@ -18,6 +18,8 @@ export interface SupervisorOptions {
 export interface Supervisor {
   /** The state for the files as they are on disk now, or undefined when it takes longer than `patienceMs`. */
   current(patienceMs: number): Promise<State | undefined>
+  /** Looks for changes that the system did not report. */
+  check(): void
   /** Resolves when the app was loaded again or stopped. */
   changed(): Promise<void>
   close(): Promise<void>
@@ -90,10 +92,12 @@ export function createSupervisor({ root, entry, checkTypes, onReload, onState }:
     },
   })
   void load()
+  const check = (): void => { if (state) sources.check() }
 
   return {
+    check,
     async current(patienceMs) {
-      if (state) sources.check()
+      check()
       const patience = Promise.withResolvers<void>()
       const timer = setTimeout(patience.resolve, patienceMs)
       let isOver = false

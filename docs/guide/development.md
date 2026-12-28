@@ -42,4 +42,5 @@ Changes to `.ts`, `.js` and `.json` files below the current directory, including
 - Every reload starts a new process, so data kept in memory is lost.
 - Requests wait during a reload and are then answered by the new code. A `GET` that a reload cuts off runs again; other methods are answered with 502.
 - After changing `.env`, start `ruzo dev` again.
+- Some drives send no notifications, such as Windows drives in WSL. There, `ruzo dev` finds a change at the next request rather than when you save.
 - Files outside the current directory, such as other packages of a monorepo, are not watched.

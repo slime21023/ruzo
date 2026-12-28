@@ -14,7 +14,7 @@ export interface SourceListener {
 }
 
 export interface Sources {
-  /** Compares every known file with the disk, because notifications can be late, or missing on network drives. */
+  /** Compares the directory with what is known, because notifications can be late, or missing as in WSL. */
   check(): void
   close(): void
 }
@@ -130,7 +130,16 @@ export function watchSources(root: string, { onTouch, onSettled }: SourceListene
 
   return {
     check() {
-      for (const [path, { stamp }] of known) if (readStamp(path) !== stamp) touch(path)
+      const present = new Set<string>()
+      try {
+        scan(root, (path) => {
+          present.add(path)
+          if (readStamp(path) !== known.get(path)?.stamp) touch(path)
+        })
+      } catch {
+        // A directory was deleted while it was read. Touching the files not reached yet is harmless.
+      }
+      for (const path of known.keys()) if (!present.has(path)) touch(path)
     },
     close() {
       clearTimeout(quiet)

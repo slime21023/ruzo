@@ -199,6 +199,8 @@ export function createApp<TRoutes extends Routes, S>(options: AppOptions<TRoutes
 
   return {
     async fetch(request) {
+      // Bun passes a URL without a host when the client sent an invalid one.
+      if (!URL.canParse(request.url)) return problem(400)
       const url = new URL(request.url)
       const match = table.find(request.method, url.pathname)
       const target = match.kind === 'found' ? match.entry : undefined

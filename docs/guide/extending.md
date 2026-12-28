@@ -46,7 +46,9 @@ export const upload = Authenticated
   .handle(…)
 ```
 
-The core checks the content type and enforces the size limit for every reader.
+The core checks the content type and enforces the size limit for every reader. A reader that knows its own size can set `maxBytes`. The limit in `.body(…, { maxBytes })` comes first, then the one of the reader, then `maxBodyBytes` of the app.
+
+A reader may also hand over `request.body` as a stream. If it exceeds the limit while the handler reads it, the read fails and the client gets a 413.
 
 ## Reply writers
 
@@ -65,7 +67,7 @@ export const report = Public
   .handle(() => Ok(rowsAsStream()))
 ```
 
-Once a stream has started, its status can no longer change.
+Once a stream has started, its status can no longer change. If it fails later, `onError` receives the error with the action's name, and the connection is cut so that the client notices. If the client leaves first, the stream is cancelled.
 
 `describe()` is what appears in OpenAPI, for readers and writers alike.
 

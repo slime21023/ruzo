@@ -75,6 +75,23 @@ describe('serve', () => {
     await server?.close()
   })
 
+  it('survives clients that are still sending when the answer is complete', async () => {
+    // Reading a little and then giving up is what the body limit does to a request that is too large.
+    const url = await start(async (request) => {
+      const reader = request.body?.getReader()
+      await reader?.read()
+      await reader?.cancel()
+      return new Response(null, { status: 413 })
+    })
+    const chunk = `10000\r\n${'x'.repeat(0x10000)}\r\n`
+    const send = () => sendRaw(url, `POST / HTTP/1.1\r\nHost: h\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n${chunk.repeat(40)}0\r\n\r\n`)
+
+    // The connection may be reset before the client has read the answer; only the server's survival matters.
+    await Promise.allSettled([send(), send(), send()])
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect((await fetch(url, { method: 'POST', body: 'x' })).status).toBe(413)
+  })
+
   it('keeps a target that looks like another host as a path', async () => {
     const url = await start((request) => Response.json(new URL(request.url).pathname))
     const answer = await sendRaw(url, 'GET //evil.example/a HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n')

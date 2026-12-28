@@ -1,15 +1,18 @@
+import { isAction } from './action.ts'
 import type { Action } from './action.ts'
+import { describeValue } from './describe-value.ts'
 import { applyFilters } from './filter.ts'
-import type { Filter } from './filter.ts'
+import type { Filter, FilterTarget } from './filter.ts'
 import type { ReplyWriter } from './media.ts'
 import { problem } from './problem.ts'
+import { assertByteLimit } from './read-body.ts'
 import { Refusal } from './refusal.ts'
 import type { Result } from './result.ts'
 import { createRouteTable, readParams } from './route-table.ts'
 import type { Entry, Match } from './route-table.ts'
 import type { Route, Routes } from './route.ts'
 
-type ActionFor<TRoute, S> = TRoute extends Route<infer P> ? Action<P, S> : never
+type ActionFor<TRoute, S> = TRoute extends Route<infer P> ? Action<P, S, keyof P> : never
 
 /** A controller is an ES module that exports one action for each of its routes. */
 export type ControllerFor<TGroup, S> = { readonly [K in keyof TGroup]: ActionFor<TGroup[K], S> }
@@ -20,13 +23,22 @@ export interface AppOptions<TRoutes extends Routes, S> {
   readonly routes: TRoutes
   /** Modules, or functions that import them on first use. */
   readonly controllers: { readonly [K in keyof TRoutes]: Lazy<ControllerFor<TRoutes[K], NoInfer<S>>> }
-  /** Called once for each request that matches a route. */
-  readonly services: (request: Request) => S | Promise<S>
+  /**
+   * Creates what every action shares, such as a connection pool. Runs once for the whole app, and again only if it
+   * failed. Values that belong to one request come from a `load` step instead.
+   */
+  readonly services: () => S | Promise<S>
   readonly filters?: readonly Filter[]
   /** Limit for actions that set none of their own. Defaults to 1 MiB. */
   readonly maxBodyBytes?: number
   /** Receives every error that became a 500. Defaults to `console.error`. */
-  readonly onError?: (error: unknown, request: Request) => void
+  readonly onError?: (error: unknown, context: ErrorContext) => void
+}
+
+export interface ErrorContext {
+  readonly request: Request
+  /** The matched action, or undefined when no route matched. */
+  readonly target: FilterTarget | undefined
 }
 
 /** One route together with the action that implements it. */
@@ -41,7 +53,9 @@ export interface App {
   /** Answers a request. Never rejects, and ignores any further arguments a runtime passes. */
   readonly fetch: (request: Request) => Promise<Response>
   /** Loads and checks every controller, and lists the operations. Never creates services. */
-  readonly ready: () => Promise<readonly Operation[]>
+  readonly operations: () => Promise<readonly Operation[]>
+  /** Loads every controller and creates the services. `serve` waits for it, so a broken app does not start. */
+  readonly ready: () => Promise<void>
 }
 
 async function toResponse(operation: string, result: Result, writer: ReplyWriter<unknown> | undefined): Promise<Response> {
@@ -71,17 +85,44 @@ function withoutBody(response: Response): Response {
 
 /** Joins routes, controllers and services. Names and types that do not match are compile errors. */
 export function createApp<TRoutes extends Routes, S>(options: AppOptions<TRoutes, S>): App {
+  assertByteLimit('maxBodyBytes', options.maxBodyBytes)
   const table = createRouteTable(options.routes)
   const controllers: Readonly<Record<string, unknown>> = options.controllers
 
-  const loadAction = async ({ controller, action, name }: Entry): Promise<Action<any, any>> => {
-    const source = controllers[controller]
+  const loadController = async (name: string): Promise<object> => {
+    const source = controllers[name]
     const module: unknown = typeof source === 'function' ? await source() : source
-    const found: unknown = typeof module === 'object' && module !== null ? Reflect.get(module, action) : undefined
-    if (typeof found !== 'object' || found === null || !('run' in found)) throw new TypeError(`${name} has no action`)
-    // Checked at compile time by ControllerFor; the test above catches untyped callers.
-    return found as Action<any, any>
+    if (typeof module !== 'object' || module === null) throw new TypeError(`The controller ${name} is ${describeValue(module)}, not a module`)
+    return module
   }
+
+  const loadAction = async ({ controller, action, name }: Entry): Promise<Action<any, any>> => {
+    const found: unknown = Reflect.get(await loadController(controller), action)
+    if (!isAction(found)) throw new TypeError(`${name} has no action`)
+    return found
+  }
+
+  const operations = async (): Promise<readonly Operation[]> => {
+    const listed = await Promise.all(table.entries.map(async (entry) => ({
+      name: entry.name,
+      controller: entry.controller,
+      route: entry.route,
+      action: await loadAction(entry),
+    })))
+    const routed = new Set(listed.map(({ action }) => action))
+    for (const controller of Object.keys(options.routes)) {
+      for (const [name, value] of Object.entries(await loadController(controller))) {
+        if (isAction(value) && !routed.has(value)) throw new TypeError(`${controller}.${name} is an action without a route`)
+      }
+    }
+    return listed
+  }
+
+  let creating: Promise<S> | undefined
+  const getServices = (): Promise<S> => creating ??= (async () => options.services())().catch((error: unknown) => {
+    creating = undefined // The next request may succeed.
+    throw error
+  })
 
   const answer = async (request: Request, url: URL, match: Match): Promise<Response> => {
     if (match.kind === 'malformed') return problem(400)
@@ -93,26 +134,26 @@ export function createApp<TRoutes extends Routes, S>(options: AppOptions<TRoutes
     if ('issues' in read) return problem(400, read.issues)
 
     const action = await loadAction(entry)
-    const services = await options.services(request)
+    const services = await getServices()
     const outcome = await action.run(read.params, { request, services, maxBodyBytes: options.maxBodyBytes })
     if (outcome instanceof Refusal) return problem(outcome.status, outcome.errors)
     return toResponse(entry.name, outcome, action.returns[outcome.status])
   }
 
-  const report = (error: unknown, request: Request): void => {
+  const report = (error: unknown, context: ErrorContext): void => {
     try {
-      if (options.onError) options.onError(error, request)
-      else console.error(error)
+      if (options.onError) options.onError(error, context)
+      else console.error(`${context.target?.name ?? 'A request without a route'} failed:`, error)
     } catch (reportError) {
       console.error(reportError)
     }
   }
 
-  const guard = async (request: Request, work: () => Promise<Response>): Promise<Response> => {
+  const guard = async (context: ErrorContext, work: () => Promise<Response>): Promise<Response> => {
     try {
       return await work()
     } catch (error) {
-      report(error, request)
+      report(error, context)
       return problem(500)
     }
   }
@@ -123,15 +164,19 @@ export function createApp<TRoutes extends Routes, S>(options: AppOptions<TRoutes
       const match = table.find(request.method, url.pathname)
       const target = match.kind === 'found' ? match.entry : undefined
       // Guarded twice: filters see a 500 for a failed action, and a failing filter still gets an answer.
-      const handle = applyFilters(options.filters ?? [], target, (inner) => guard(inner, () => answer(inner, url, match)))
-      const response = await guard(request, () => handle(request))
+      const handle = applyFilters(options.filters ?? [], target, (inner) => guard({ request: inner, target }, () => {
+        if (inner.url !== request.url || inner.method !== request.method) {
+          throw new TypeError('A filter changed the URL or method, but the route was already chosen')
+        }
+        return answer(inner, url, match)
+      }))
+      const response = await guard({ request, target }, () => handle(request))
       return request.method === 'HEAD' ? withoutBody(response) : response
     },
-    ready: () => Promise.all(table.entries.map(async (entry) => ({
-      name: entry.name,
-      controller: entry.controller,
-      route: entry.route,
-      action: await loadAction(entry),
-    }))),
+    operations,
+    async ready() {
+      await operations()
+      await getServices()
+    },
   }
 }

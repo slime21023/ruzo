@@ -1,5 +1,6 @@
 import type { FilterTarget } from './filter.ts'
 import type { Issue } from './media.ts'
+import type { Param } from './param.ts'
 import type { Route, Routes } from './route.ts'
 
 export interface Entry extends FilterTarget {
@@ -87,17 +88,18 @@ export function readParams(
 ): { readonly params: Readonly<Record<string, unknown>> } | { readonly issues: readonly Issue[] } {
   const values: [string, unknown][] = []
   const issues: Issue[] = []
-  const add = (name: string, value: unknown) => {
-    if (value === undefined) issues.push({ message: 'Invalid parameter', path: [name] })
+  const read = (name: string, param: Param<unknown> | undefined, raw: string) => {
+    const value = param?.parse(raw)
+    if (value === undefined) issues.push({ message: `Expected ${param?.expected}`, path: [name] })
     else values.push([name, value])
   }
 
   for (const [i, segment] of pattern.entries()) {
-    if (isParam(segment)) add(segment.slice(1), route.path[segment.slice(1)]?.parse(path[i] ?? ''))
+    if (isParam(segment)) read(segment.slice(1), route.path[segment.slice(1)], path[i] ?? '')
   }
   for (const [name, param] of Object.entries(route.query)) {
     const raw = query.get(name)
-    if (raw !== null) add(name, param.parse(raw))
+    if (raw !== null) read(name, param, raw)
   }
   return issues.length > 0 ? { issues } : { params: Object.fromEntries(values) }
 }

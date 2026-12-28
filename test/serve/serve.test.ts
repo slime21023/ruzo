@@ -128,6 +128,16 @@ describe('serve', () => {
     socket.destroy()
   }, 2000)
 
+  it('waits for ready() and does not start when it fails', async () => {
+    const order: string[] = []
+    const fetchable = { fetch: async () => new Response(), ready: async () => { order.push('ready') } }
+    server = await serve(fetchable, { port: 0, hostname: '127.0.0.1' })
+    order.push('started')
+
+    expect(order).toEqual(['ready', 'started'])
+    await expect(serve({ ...fetchable, ready: async () => { throw new Error('no database') } }, { port: 0 })).rejects.toThrow('no database')
+  })
+
   it('rejects when the port is taken', async () => {
     const url = await start(() => new Response())
 

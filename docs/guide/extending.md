@@ -18,6 +18,8 @@ const log: Filter = async (request, next, target) => {
 export default createApp({ routes, controllers, services, filters: [log] })
 ```
 
+The route is chosen before the filters run, so a filter that changes the URL or method causes an error.
+
 Because filters also see requests without a route, they can answer CORS preflights. They work with HTTP only and cannot give values to actions. Put shared logic that needs types into a step.
 
 ## Body readers

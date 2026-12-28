@@ -88,7 +88,7 @@ export async function openapi({ app, info, servers, security = {} }: OpenApiConf
   const paths: Record<string, Record<string, object>> = {}
   const securitySchemes: Record<string, object> = {}
 
-  for (const operation of await app.ready()) {
+  for (const operation of await app.operations()) {
     const { name, route, action } = operation
     if (action.access !== 'public') {
       const scheme = security[action.access]

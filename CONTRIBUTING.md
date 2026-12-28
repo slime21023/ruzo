@@ -54,4 +54,6 @@ oxlint enforces the imports and globals. `tsconfig.json` checks everything porta
 
 ## Tests
 
+A new function that users provide gets the cases in `UNEXPECTED` of `test/core/action.test.ts`, and each mistake that must not compile gets a case in `test/types`.
+
 Tests use Vitest, never `bun test`, and import the package by name. Test behaviour through the public API. Properties use fast-check with a fixed seed; to explore further, change the seed temporarily.

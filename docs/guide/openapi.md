@@ -18,7 +18,9 @@ Node.js can load TypeScript files directly, but not `enum`, decorators or `paths
 
 ## Serve it
 
-<<< @/../examples/projects/main.ts
+<<< @/../examples/projects/app.ts
+
+`openApiDocument` is a [filter](./extending#filters). Filters listed before it, such as a log or CORS, also apply to the document.
 
 `enabled` has no default. It can also be a function of the request, for example to let only internal users in. While it is off, the path is answered like any unknown one and the document is not loaded.
 
@@ -29,8 +31,8 @@ Both work, and the choice is yours.
 | Approach | Advantage | Cost |
 | --- | --- | --- |
 | Commit the file, run `--check` in CI | API changes show up in reviews | CI fails when someone forgets to update it |
-| Write it while building | No generated file in the repository | API changes are not visible in reviews. Run `ruzo openapi` before type checking, because `main.ts` imports the file |
-| `document: () => openapi(config)` | Always current | Production loads the generator and every controller |
+| Write it while building | No generated file in the repository | API changes are not visible in reviews. Run `ruzo openapi` before type checking, because `app.ts` imports the file |
+| `document: () => import('./openapi.config.ts').then(({ default: config }) => openapi(config))` | Always current | Production loads the generator and every controller |
 
 ## What it contains
 

@@ -22,7 +22,7 @@ async function loadConfig(path: string | undefined): Promise<OpenApiConfig> {
   const file = path ?? DEFAULT_CONFIGS.find((candidate) => existsSync(candidate))
   if (file === undefined) throw new Error(`No config found; create ${DEFAULT_CONFIGS[0]} or pass its path`)
   const module: { readonly default?: Partial<OpenApiConfig> } = await import(pathToFileURL(resolve(file)).href)
-  if (typeof module.default?.app?.ready !== 'function' || !module.default.info) {
+  if (typeof module.default?.app?.operations !== 'function' || !module.default.info) {
     throw new Error(`${file} must export default { app, info }`)
   }
   return module.default as OpenApiConfig
@@ -64,7 +64,7 @@ async function main(args: string[]): Promise<number> {
   }
   if (command === 'openapi') return runOpenApi(await loadConfig(configPath), values.out, values.check)
   if (command === 'routes') {
-    console.log(formatRoutes(await (await loadConfig(configPath)).app.ready()))
+    console.log(formatRoutes(await (await loadConfig(configPath)).app.operations()))
     return 0
   }
   console.error(USAGE)

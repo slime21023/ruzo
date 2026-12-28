@@ -76,7 +76,7 @@ describe('matching a request', () => {
   it('reports every invalid parameter with 400', async () => {
     expect(await get('/items/x?page=y')).toMatchObject({
       status: 400,
-      body: { status: 400, errors: [{ path: ['id'] }, { path: ['page'] }] },
+      body: { status: 400, errors: [{ message: 'Expected an integer', path: ['id'] }, { message: 'Expected an integer', path: ['page'] }] },
     })
   })
 

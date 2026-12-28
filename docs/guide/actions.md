@@ -25,6 +25,16 @@ Steps run in the order written. Every function you pass receives one object, the
 | `.returns(answers)` | Declare every answer | |
 | `.handle(handler)` | Compute the answer; ends the chain | |
 
+Each function has a few answers with a clear meaning. Anything else is an error, never a silent yes:
+
+| Function | Go on | Stop |
+| --- | --- | --- |
+| `verify` | An object, which becomes `user` | `undefined`, answered with 401 |
+| `load` | A plain object, whose names must be new | A Result |
+| A policy | `true` | `false`, answered with 403 |
+| `check` | `undefined` | A Result |
+| `handle` | | A Result |
+
 Put `.body()` after authentication, so that strangers cannot make the server read large uploads.
 
 ## Parameters
@@ -38,7 +48,7 @@ Public
   .handle(({ params, services }) => …)   // params.id, params.page
 ```
 
-Path and query parameters arrive together, because an action does not know its URL. Query parameters are optional.
+Path and query parameters arrive together, because an action does not know its URL. Query parameters are optional. A name that the route does not have is a compile error, also when it is optional.
 
 ## Policies
 
@@ -71,7 +81,7 @@ DELETE  /projects/:id  projects.remove  user    project.owner
 
 | | Schema | `json` |
 | --- | --- | --- |
-| Checked before sending | Yes | Only that it is JSON |
+| Checked before sending | Yes | Only that it is JSON; a forgotten `await` or a `Map` is an error |
 | Undeclared fields | Removed | **Sent** |
 | OpenAPI | Lists the fields | Any JSON |
 
@@ -92,4 +102,4 @@ Extra headers are not listed in OpenAPI yet.
 
 ## Body size
 
-Bodies are limited to 1 MiB. Change this with `maxBodyBytes` in `createApp()`, or with `maxBytes` for one action. Bun also refuses bodies above 128 MiB on its own.
+Bodies are limited to 1 MiB. Change this with `maxBodyBytes` in `createApp()`, or with `maxBytes` for one action. The limit applies to `.body()`; reading `request` yourself is not limited. Bun also refuses bodies above 128 MiB on its own.

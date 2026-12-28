@@ -51,10 +51,59 @@ describe('steps', () => {
     expect(await action.run({}, input)).toMatchObject({ body: [1, 2] })
   })
 
-  it.each([false, {}, { status: 403, body: 'no', headers: {} }])('fail closed when untyped code makes check() return %j', async (outcome) => {
-    const action = Public.check((() => outcome) as unknown as () => undefined).returns({ 200: json }).handle(() => Ok(1))
+  it('merge what doc() is given', () => {
+    const base = Public.doc({ summary: 'a', deprecated: true })
 
-    await expect(action.run({}, input)).rejects.toThrow(TypeError)
+    expect(base.doc({ summary: 'b' }).returns({ 200: json }).handle(() => Ok(1)).doc).toEqual({ summary: 'b', deprecated: true })
+  })
+})
+
+type Case = readonly [name: string, value: unknown]
+/** Values that a function given to a step may return by mistake. The types refuse them; these tests skip the types. */
+const UNEXPECTED: readonly Case[] = [
+  ['false', false],
+  ['true', true],
+  ['text', 'text'],
+  ['a list', [1]],
+  ['a Response', new Response(null, { status: 403 })],
+  ['a class instance', new (class Repository {})()],
+]
+
+const NOTHING: readonly Case[] = [['nothing', undefined], ['null', null]]
+const NOT_A_CHECK: readonly Case[] = [['null', null], ['a Result written by hand', { status: 403, body: 'no', headers: {} }]]
+
+describe('unexpected values stop the action', () => {
+  const run = (steps: (value: () => never) => Action<{}, Services>, value: unknown) =>
+    steps((() => value) as () => never).run({}, input)
+
+  it.each([...UNEXPECTED, ...NOTHING])('load() returning %s', async (_, value) => {
+    await expect(run((load) => Public.load(load as () => { a: 1 }).returns({ 200: json }).handle(() => Ok(1)), value)).rejects.toThrow(/^load\(\) must/)
+  })
+
+  it.each([...UNEXPECTED, ...NOT_A_CHECK])('check() returning %s', async (_, value) => {
+    await expect(run((check) => Public.check(check as () => undefined).returns({ 200: json }).handle(() => Ok(1)), value)).rejects.toThrow(/^check\(\) must/)
+  })
+
+  it.each([...UNEXPECTED, ...NOTHING])('handle() returning %s', async (_, value) => {
+    await expect(run((handler) => Public.returns({ 200: json }).handle(handler), value)).rejects.toThrow(/^handle\(\) must/)
+  })
+
+  it.each([
+    ['false', false],
+    ['true', true],
+    ['text', 'text'],
+    ['a Response', new Response(null, { status: 401 })],
+    ['a Result', Forbidden('no')],
+  ])('verify() returning %s', async (_, value) => {
+    await expect(run((verify) => authenticated({ name: 'user', verify: verify as () => object }).returns({ 200: json }).handle(() => Ok(1)), value))
+      .rejects.toThrow(/^verify\(\) must/)
+  })
+
+  it.each(['services', 'params', 'request', 'a'])('load() replacing %s', async (name) => {
+    const action = Public.load(() => ({ a: 1 })).load((() => ({ [name]: 2 })) as unknown as () => { b: 1 })
+      .returns({ 200: json }).handle(() => Ok(1))
+
+    await expect(action.run({}, input)).rejects.toThrow(`"${name}"`)
   })
 })
 
@@ -102,10 +151,11 @@ describe('body', () => {
     expect(response.status).toBe(422)
   })
 
-  it('answers 415 for another content type', async () => {
+  it('answers 415 for another content type and names the right one', async () => {
     const headers = { 'content-type': 'text/plain' }
 
-    expect((await send(echo.server, echo.post, { user: 'ann', json: { name: 'n' }, headers })).status).toBe(415)
+    expect(await send(echo.server, echo.post, { user: 'ann', json: { name: 'n' }, headers }))
+      .toMatchObject({ status: 415, body: { errors: [{ message: 'Expected the content type application/json' }] } })
   })
 
   it('answers 413 above the limit, but only to signed-in users', async () => {
@@ -134,6 +184,10 @@ describe('body', () => {
     expect((await send(standard, routes.x.post(), sized(1_100_000))).status).toBe(413)
   })
 
+  it('refuses a limit that would not limit anything', () => {
+    expect(() => Public.body(Name, { maxBytes: Number.NaN })).toThrow(TypeError)
+  })
+
   it('can be read only once', () => {
     expect(() => Public.body(Name).body(Name)).toThrow(TypeError)
   })
@@ -151,6 +205,29 @@ describe('answers', () => {
     const { server, get } = mount(Public.returns({ 200: json }).handle(() => Ok({ any: [1, null] })))
 
     expect((await send(server, get)).body).toEqual({ any: [1, null] })
+  })
+
+  it.each([
+    ['a Promise', { row: { a: Promise.resolve(1) } }, /\/row\/a: Found a Promise/],
+    ['a Promise as the body', Promise.resolve(1), /Found a Promise/],
+    ['a Map', { list: [new Map()] }, /\/list\/0: A Map/],
+    ['a Set', new Set(), /A Set/],
+  ])('refuse %s as JSON, which would arrive as {}', async (_, body, message) => {
+    const errors: unknown[] = []
+    const { server, get } = mount(Public.returns({ 200: json }).handle(() => Ok(body)), (error) => errors.push(error))
+
+    expect((await send(server, get)).status).toBe(500)
+    expect(errors).toEqual([expect.objectContaining({ message: expect.stringMatching(message) })])
+  })
+
+  it('keep values that know their JSON form', async () => {
+    const { server, get } = mount(Public.returns({ 200: json }).handle(() => Ok({ at: new Date(0) })))
+
+    expect((await send(server, get)).body).toEqual({ at: '1970-01-01T00:00:00.000Z' })
+  })
+
+  it.each([[204, json], [304, Name], [99, json], [600, json]])('cannot declare %s with the given content', (status, schema) => {
+    expect(() => Public.returns({ [status]: schema } as { 200: typeof json })).toThrow(TypeError)
   })
 
   it('may have no content', async () => {

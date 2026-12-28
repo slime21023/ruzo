@@ -21,6 +21,8 @@ One definition serves both directions. With a codec, handlers work with a `Date`
 | Undeclared fields, and the schema has `additionalProperties: false` | 422 for a body, 500 for an answer |
 | `"5"` where a number is expected | 422; nothing is converted |
 
+TypeBox ignores a `format` it does not know, so a misspelt one checks nothing.
+
 The older `@sinclair/typebox` 0.x is not supported.
 
 ## Zod

@@ -79,6 +79,8 @@ async function handle(app: Fetchable, message: IncomingMessage, out: ServerRespo
 }
 
 export async function serve(app: Fetchable, { port = 3000, hostname }: ServeOptions = {}): Promise<Server> {
+  await app.ready?.()
+
   // Node's closeIdleConnections() overlooks connections that never carried a request, such as those that
   // browsers open in advance. They would keep close() waiting, so idle sockets are tracked here.
   const idle = new Set<Socket>()

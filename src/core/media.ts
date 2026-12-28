@@ -1,3 +1,5 @@
+import { describeValue } from './describe-value.ts'
+
 /** Why a value was not accepted. */
 export interface Issue {
   readonly message: string
@@ -49,22 +51,45 @@ export const jsonReader = (codec: JsonCodec): BodyReader<unknown> => ({
   },
 })
 
+function stringify(value: unknown): Checked<string> {
+  // Typed as string, but undefined for values such as undefined or a function.
+  const text: string | undefined = JSON.stringify(value)
+  return text === undefined ? { issues: [{ message: 'Expected a JSON value' }] } : { value: text }
+}
+
 export const jsonWriter = (codec: JsonCodec): ReplyWriter<unknown> => ({
   describe: () => ({ contentType: JSON_TYPE, schema: codec.jsonSchema() }),
   async write(value) {
     const checked = await codec.run(value)
-    if (checked.issues) return checked
-    // Typed as string, but undefined for values such as undefined or a function.
-    const text: string | undefined = JSON.stringify(checked.value)
-    return text === undefined ? { issues: [{ message: 'Expected a JSON value' }] } : { value: text }
+    return checked.issues ? checked : stringify(checked.value)
   },
 })
 
-/** Declares some JSON without saying which. Nothing is checked or removed. */
-export const json: ReplyWriter<unknown> = jsonWriter({ run: (value) => ({ value }), jsonSchema: () => ({}) })
+/** Finds values that JSON.stringify would silently turn into `{}`. */
+function findLostValues(value: unknown, path: readonly string[] = []): Issue[] {
+  if (typeof value !== 'object' || value === null || typeof Reflect.get(value, 'toJSON') === 'function') return []
+  if (typeof Reflect.get(value, 'then') === 'function') return [{ message: 'Found a Promise; is an await missing?', path }]
+  if (value instanceof Map || value instanceof Set) return [{ message: `A ${describeValue(value)} has no JSON form`, path }]
+  return Object.entries(value).flatMap(([key, item]) => findLostValues(item, [...path, key]))
+}
+
+/** Declares some JSON without saying which. Nothing is removed, so every field is sent. */
+export const json: ReplyWriter<unknown> = {
+  describe: () => ({ contentType: JSON_TYPE, schema: {} }),
+  write(value) {
+    const written = stringify(value) // First, because it refuses the cycles that the search would follow forever.
+    const issues = findLostValues(value)
+    return issues.length > 0 ? { issues } : written
+  },
+}
+
+/** A writer whose answers never have content. */
+export interface EmptyWriter extends ReplyWriter<undefined> {
+  describe(): undefined
+}
 
 /** Declares an answer without content. */
-export const empty: ReplyWriter<undefined> = {
+export const empty: EmptyWriter = {
   describe: () => undefined,
   write: (value) => value === undefined ? { value: null } : { issues: [{ message: 'Expected no content' }] },
 }

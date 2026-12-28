@@ -77,6 +77,25 @@ describe('steps', () => {
     checked.returns({ 200: json })
   })
 
+  it('refuse a load() that would replace what the context has', () => {
+    const loaded = Public.load(() => ({ item: 1 }))
+
+    // @ts-expect-error services are taken
+    Public.load(() => ({ services: 1 })).returns({ 200: json })
+    // @ts-expect-error item was loaded before
+    loaded.load(() => ({ item: 2 })).returns({ 200: json })
+    // @ts-expect-error body() adds this name
+    Public.load(() => ({ body: 1 })).returns({ 200: json })
+    loaded.load(() => ({ other: 2 })).returns({ 200: json })
+  })
+
+  it('refuse a verify() that answers yes or no', () => {
+    // @ts-expect-error false would count as a user
+    authenticated({ name: 'user', verify: () => false })
+    // @ts-expect-error neither would an id say more than an object
+    authenticated({ name: 'user', verify: () => 'ann' })
+  })
+
   it('refuse a Result written by hand, which would not stop the action', () => {
     // @ts-expect-error use Forbidden() or reply()
     Public.check(() => ({ status: 403, body: 'no', headers: {} }))
@@ -117,6 +136,10 @@ describe('returns', () => {
     // @ts-expect-error no content was declared
     Public.returns({ 204: empty }).handle(() => Ok(1))
     Public.returns({ 201: json }).handle(() => Created({ anything: true }))
+    // @ts-expect-error 204 never has content
+    Public.returns({ 204: json })
+    // @ts-expect-error nor with a schema
+    Public.returns({ 204: Message })
   })
 
   it('must declare what earlier steps answer', () => {
@@ -124,6 +147,8 @@ describe('returns', () => {
 
     // @ts-expect-error 403 is not declared
     guarded.returns({ 200: json }).handle(() => Ok(1))
+    expectTypeOf(guarded.returns({ 200: json }))
+      .toEqualTypeOf<'returns() must also declare what an earlier step answers with status 403'>()
     guarded.returns({ 200: json, 403: Message }).handle(() => Ok(1))
   })
 })
@@ -160,6 +185,19 @@ describe('createApp', () => {
   it('accepts modules and functions that load them', () => {
     createApp({ routes, controllers: { items: { show, add: plain, remove: show } }, services })
     createApp({ routes, controllers: { items: async () => ({ show, add: plain, remove: show, helper: 1 }) }, services })
+  })
+
+  it('refuses a misspelt optional parameter, which would always be undefined', () => {
+    const paged = { items: { show: GET('/items/:id', { params: { id: int }, query: { page: int } }) } }
+    const right = Public.params<{ id: number; page?: number }>().returns({ 200: json }).handle(() => Ok(1))
+    const wrong = Public.params<{ id: number; pgae?: number }>().returns({ 200: json }).handle(() => Ok(1))
+
+    createApp({ routes: paged, controllers: { items: { show: right } }, services })
+    createApp({ routes: paged, controllers: { items: { show: plain } }, services })
+    // @ts-expect-error the route has no pgae
+    createApp({ routes: paged, controllers: { items: { show: wrong } }, services })
+    // @ts-expect-error also when loaded on first use
+    createApp({ routes: paged, controllers: { items: async () => ({ show: wrong }) }, services })
   })
 
   it('refuses what does not match', () => {

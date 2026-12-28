@@ -34,7 +34,9 @@ A controller is an ES module. Each export with the name of a route is its action
 
 <<< @/../examples/projects/app.ts
 
-Keep this file free of side effects, such as starting a server: the [CLI](./openapi) imports it.
+`services` runs once, before the server accepts connections. The filter serves the [OpenAPI document](./openapi) and can be left out.
+
+Keep this file free of side effects, such as starting a server: the CLI imports it.
 
 ## 6. Start a server
 

@@ -16,7 +16,7 @@ Routes and actions meet only in `createApp()`. A missing action, a parameter of 
 1. The route table is searched in the order written.
 2. [Filters](./extending#filters) run, the first one outermost. They also see requests that match no route.
 3. Path and query parameters are read. Invalid ones are answered with 400.
-4. The services are created and the steps of the action run in the order written.
+4. The steps of the action run in the order written.
 5. The handler returns a Result, which is checked against its declaration and sent.
 
 ## Matching
@@ -28,10 +28,29 @@ Routes and actions meet only in `createApp()`. A missing action, a parameter of 
 
 ## Services
 
-`services` is called for each request that matches a route, and may be asynchronous. Actions receive its result and never import a database connection themselves. This keeps them easy to test, and lets the CLI load controllers without connecting to anything.
+`services` runs once for the whole app and may be asynchronous. Every action receives its result and never import a database connection themselves. This keeps them easy to test, and lets the CLI load controllers without connecting to anything.
+
+Create values that belong to one request, such as a request id or a transaction, in a `load` step of the action.
+
+## When code runs
+
+| Where it is written | When it runs |
+| --- | --- |
+| `services` in `createApp` | Once, before `serve` accepts connections, or on the first request without `serve` |
+| `filters` in `createApp` | For every request, also without a matching route |
+| Steps of an action | For every request that matches its route, in the order written |
 
 ## Errors
 
-Ruzo's own answers are [problem details](https://www.rfc-editor.org/rfc/rfc9457) with `title` and `status`. For 400 and 422 they also contain `errors`, with the path and message of each problem.
+Ruzo reports a mistake as early as it can: while compiling, when an action or app is created, or before `serve` accepts connections. `app.ready()` loads every controller and creates the services, and `serve` waits for it. `app.operations()` loads the controllers only, which is why the CLI needs no database.
 
-Anything thrown becomes a 500 that does not reveal the message. The error itself goes to `onError`, or to `console.error` if you do not set it.
+Ruzo's own answers are [problem details](https://www.rfc-editor.org/rfc/rfc9457) with `title` and `status`. For 400, 415 and 422 they also contain `errors`, which say what was expected and where.
+
+Anything thrown becomes a 500 that does not reveal the message. The error itself goes to `onError`, or to `console.error` if you do not set it:
+
+```ts
+createApp({
+  …,
+  onError: (error, { request, target }) => logger.error({ error, action: target?.name }),
+})
+```

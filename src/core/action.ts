@@ -1,7 +1,8 @@
+import { describeValue } from './describe-value.ts'
 import { jsonReader, jsonWriter } from './media.ts'
-import type { BodyReader, ReplyWriter } from './media.ts'
+import type { BodyReader, EmptyWriter, ReplyWriter } from './media.ts'
 import type { Policy } from './policy.ts'
-import { readBody } from './read-body.ts'
+import { assertByteLimit, readBody } from './read-body.ts'
 import { Refusal } from './refusal.ts'
 import { isResult } from './result.ts'
 import type { Result } from './result.ts'
@@ -23,8 +24,15 @@ export interface ActionInput<S> {
   readonly maxBodyBytes?: number | undefined
 }
 
-/** A unit of work: parameters and services in, a declared Result out. It does not know its URL. */
-export interface Action<in P, in S> {
+/**
+ * A unit of work: parameters and services in, a declared Result out. It does not know its URL.
+ *
+ * P: parameters, S: services, N: names of the parameters, which `createApp` compares with those of the route.
+ * P alone would not show an optional parameter that the route never provides.
+ */
+export interface Action<in P, in S, out N extends PropertyKey = keyof P> {
+  /** Carries the names; never set at run time. */
+  readonly _names?: N
   /** `public`, or the name given to `authenticated`. */
   readonly access: string
   readonly policies: readonly string[]
@@ -43,7 +51,17 @@ type Declared<K extends SchemaKit, R> = {
   [S in keyof R & number]: Result<S, ReplyValue<K, R[S]>>
 }[keyof R & number]
 
-type ReturnsMap<K extends SchemaKit> = Readonly<Record<number, K['allowed'] | ReplyWriter<any>>>
+/** HTTP forbids content for these. */
+type EmptyStatus = 204 | 205 | 304
+type ReturnsMap<K extends SchemaKit> =
+  & Readonly<Record<number, K['allowed'] | ReplyWriter<any>>>
+  & { readonly [S in EmptyStatus]?: EmptyWriter }
+
+/** The part of E that a `returns` declaration does not cover, as a status for the error message. */
+type UndeclaredStatus<E, D> = Exclude<E, D> extends Result<infer S, any> ? S : never
+
+/** Names that `load` must not return: those the context has, and the one `body` adds. */
+type TakenNames<C, Y> = Extract<keyof Exclude<Y, Result>, keyof C | 'body'>
 type Flatten<T> = { [K in keyof T]: T[K] } & {}
 
 /**
@@ -59,7 +77,9 @@ export interface Steps<K extends SchemaKit, P, S, C, E> {
     load: (context: C) => Y | Promise<Y>,
   ): {} extends Y
     ? 'load() must add a value; use check() instead'
-    : Steps<K, P, S, C & Exclude<Y, Result>, E | Extract<Y, Result>>
+    : [TakenNames<C, Y>] extends [never]
+      ? Steps<K, P, S, C & Exclude<Y, Result>, E | Extract<Y, Result>>
+      : `load() cannot replace "${TakenNames<C, Y> & string}"; use another name`
   /** Decides whether to continue. Returns undefined to go on, or a Result to stop. */
   check<Y extends Result | undefined>(
     decide: (context: C) => Y | Promise<Y>,
@@ -71,20 +91,24 @@ export interface Steps<K extends SchemaKit, P, S, C, E> {
     schema: X,
     options?: { readonly maxBytes?: number },
   ): Steps<K, P, S, C & { readonly body: BodyValue<K, X> }, E>
+  /** Adds to the words given before; the same field is replaced. */
   doc(doc: Doc): Steps<K, P, S, C, E>
   /** Declares every answer: a schema, `json` or `empty` for each status. */
   returns<const R extends ReturnsMap<K>>(returns: R): [E] extends [Declared<K, R>]
     ? DeclaredSteps<P, S, C, Declared<K, R>>
-    : 'an earlier step answers with a status or body that returns() does not declare'
+    : `returns() must also declare what an earlier step answers with status ${UndeclaredStatus<E, Declared<K, R>>}`
 }
 
 /** An action whose answers are declared and that lacks only its handler. A: the results it may answer with. */
 export interface DeclaredSteps<P, S, C, A> {
-  handle(handler: (context: C) => A | Promise<A>): Action<P, S>
+  handle(handler: (context: C) => A | Promise<A>): Action<P, S, keyof P>
 }
 
 // The builder is typed by Steps; inside, steps of every type share one list.
-type Step = (context: any) => unknown
+type Step = (context: any, input: ActionInput<any>) => unknown
+
+/** What a step without values answers. A symbol, so that a forgotten return cannot be mistaken for it. */
+const CONTINUE = Symbol('continue')
 
 interface Plan {
   readonly kit: Kit<SchemaKit>
@@ -117,18 +141,40 @@ function toWriter(kit: Kit<SchemaKit>, schema: unknown): ReplyWriter<unknown> {
   return jsonWriter(kit.reply(schema))
 }
 
-async function runPlan(plan: Plan, handler: Step, params: unknown, input: ActionInput<unknown>): Promise<Result | Refusal> {
-  let context: object = { ...input, params }
-  for (const step of plan.steps) {
-    const outcome = await step(context)
-    if (outcome instanceof Refusal || isResult(outcome)) return outcome
-    if (outcome === undefined) continue
-    // Fail closed: a check that answers with something else must not count as a yes.
-    if (typeof outcome !== 'object' || outcome === null) throw new TypeError('A step returned neither values nor a Result')
-    context = { ...context, ...outcome }
+const EMPTY_STATUSES: ReadonlySet<number> = new Set<EmptyStatus>([204, 205, 304])
+
+function toDeclaredWriter(kit: Kit<SchemaKit>, status: number, schema: unknown): ReplyWriter<unknown> {
+  if (!Number.isInteger(status) || status < 200 || status > 599) throw new TypeError(`returns() cannot declare the status ${status}`)
+  const writer = toWriter(kit, schema)
+  if (EMPTY_STATUSES.has(status) && writer.describe()) throw new TypeError(`Status ${status} has no content; declare it as empty`)
+  return writer
+}
+
+/** Class instances are refused because copying them into the context would lose their methods. */
+function isPlainObject(value: unknown): value is object {
+  if (typeof value !== 'object' || value === null) return false
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === null || Object.getPrototypeOf(prototype) === null
+}
+
+function extendContext(context: object, values: unknown): object {
+  if (!isPlainObject(values)) {
+    throw new TypeError(`load() must return a plain object or a Result, not ${describeValue(values)}`)
   }
-  const result = await handler(context)
-  if (!isResult(result)) throw new TypeError('The handler did not return a Result')
+  const taken = Object.keys(values).find((name) => name in context)
+  if (taken !== undefined) throw new TypeError(`A step cannot replace "${taken}", which the context already has`)
+  return { ...context, ...values }
+}
+
+async function runPlan(plan: Plan, handler: Step, params: unknown, input: ActionInput<unknown>): Promise<Result | Refusal> {
+  let context: object = { params, request: input.request, services: input.services }
+  for (const step of plan.steps) {
+    const outcome = await step(context, input)
+    if (outcome instanceof Refusal || isResult(outcome)) return outcome
+    if (outcome !== CONTINUE) context = extendContext(context, outcome)
+  }
+  const result = await handler(context, input)
+  if (!isResult(result)) throw new TypeError(`handle() must return a Result such as Ok(), not ${describeValue(result)}`)
   return result
 }
 
@@ -140,28 +186,30 @@ function buildSteps(plan: Plan): unknown {
     // Only the types change: the route has already read and checked the values.
     params: () => buildSteps(plan),
     load: (load: Step) => add(load),
-    check: (decide: Step) => add(async (context) => {
-      const outcome = await decide(context)
-      if (outcome === undefined || isResult(outcome)) return outcome
-      throw new TypeError('check() must return undefined or a Result')
+    check: (decide: Step) => add(async (context, input) => {
+      const outcome = await decide(context, input)
+      if (outcome === undefined) return CONTINUE
+      if (isResult(outcome)) return outcome
+      throw new TypeError(`check() must return undefined or a Result, not ${describeValue(outcome)}`)
     }),
     authorize: (rule: Policy<unknown>) => add(
-      async (context) => await rule.allows(context) === true ? undefined : new Refusal(403),
+      async (context) => await rule.allows(context) === true ? CONTINUE : new Refusal(403),
       { policies: [...plan.policies, rule.name] },
     ),
     body(schema: unknown, options: { readonly maxBytes?: number } = {}) {
       if (plan.body) throw new TypeError('An action reads its body once; body() was called twice')
+      assertByteLimit('maxBytes', options.maxBytes)
       const reader = toReader(plan.kit, schema)
       return add(
-        (context: ActionInput<unknown>) =>
-          readBody(reader, context.request, options.maxBytes ?? context.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES),
+        (_context, { request, maxBodyBytes }) =>
+          readBody(reader, request, options.maxBytes ?? maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES),
         { body: reader },
       )
     },
-    doc: (doc: Doc) => buildSteps({ ...plan, doc }),
+    doc: (doc: Doc) => buildSteps({ ...plan, doc: { ...plan.doc, ...doc } }),
     returns(declared: Readonly<Record<string, unknown>>) {
       const returns = Object.fromEntries(
-        Object.entries(declared).map(([status, schema]) => [status, toWriter(plan.kit, schema)]),
+        Object.entries(declared).map(([status, schema]) => [status, toDeclaredWriter(plan.kit, Number(status), schema)]),
       )
       return {
         handle: (handler: Step): Action<unknown, unknown> => ({
@@ -184,10 +232,10 @@ interface BaseContext<S> {
   readonly services: S
 }
 
-export interface AuthenticatedOptions<S, U extends {}> {
+export interface AuthenticatedOptions<S, U extends object> {
   /** Names this way of signing in, in `ruzo routes` and as the OpenAPI security scheme. */
   readonly name: string
-  /** Returns the user, or undefined to answer 401. */
+  /** Returns the user as an object, or undefined to answer 401. */
   readonly verify: (context: Pick<BaseContext<S>, 'request' | 'services'>) => U | undefined | Promise<U | undefined>
 }
 
@@ -195,7 +243,7 @@ export interface AuthenticatedOptions<S, U extends {}> {
 export interface Actions<K extends SchemaKit, S> {
   readonly Public: Steps<K, {}, S, BaseContext<S>, never>
   /** Answers 401 when `verify` returns undefined; otherwise its value becomes `user`. */
-  authenticated<U extends {}>(options: AuthenticatedOptions<S, U>): SignedInSteps<K, S, U>
+  authenticated<U extends object>(options: AuthenticatedOptions<S, U>): SignedInSteps<K, S, U>
 }
 
 type SignedInSteps<K extends SchemaKit, S, U> =
@@ -208,13 +256,22 @@ export const actionsFor = <K extends SchemaKit>(kit: Kit<K>) => <S>(): Actions<K
 
   return {
     Public: start('public', []) as Actions<K, S>['Public'],
-    authenticated<U extends {}>({ name, verify }: AuthenticatedOptions<S, U>) {
+    authenticated<U extends object>({ name, verify }: AuthenticatedOptions<S, U>) {
       if (name === 'public') throw new TypeError('"public" is reserved for actions without authentication')
       const authenticate = async ({ request, services }: ActionInput<S>) => {
         const user = await verify({ request, services })
-        return user === undefined || user === null ? new Refusal(401) : { user }
+        if (user === undefined || user === null) return new Refusal(401)
+        // Fail closed: `false`, or an answer meant to stop the request, must not count as a signed-in user.
+        if (typeof user !== 'object' || isResult(user) || user instanceof Response) {
+          throw new TypeError(`verify() must return an object or undefined, not ${isResult(user) ? 'a Result' : describeValue(user)}`)
+        }
+        return { user }
       }
       return start(name, [authenticate]) as SignedInSteps<K, S, U>
     },
   }
 }
+
+/** Tells actions from the other exports of a controller. */
+export const isAction = (value: unknown): value is Action<any, any> =>
+  typeof value === 'object' && value !== null && 'run' in value && 'returns' in value && 'policies' in value

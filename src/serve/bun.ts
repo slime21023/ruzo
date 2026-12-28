@@ -6,6 +6,7 @@ export type { Fetchable, ServeOptions, Server } from './types.ts'
 const IDLE_TIMEOUT_SECONDS = 255
 
 export async function serve(app: Fetchable, { port = 3000, hostname }: ServeOptions = {}): Promise<Server> {
+  await app.ready?.()
   const server = Bun.serve({
     port,
     ...(hostname === undefined ? {} : { hostname }),

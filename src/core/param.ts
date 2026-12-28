@@ -4,6 +4,8 @@ export interface Param<T> {
   parse(raw: string): T | undefined
   format(value: T): string
   readonly jsonSchema: object
+  /** Completes "Expected …" in the 400 answer, for example `an integer`. */
+  readonly expected: string
 }
 
 const INTEGER = /^-?\d+$/
@@ -15,10 +17,12 @@ export const int: Param<number> = {
   },
   format: String,
   jsonSchema: { type: 'integer' },
+  expected: 'an integer',
 }
 
 export const str: Param<string> = {
   parse: (raw) => raw,
   format: (value) => value,
   jsonSchema: { type: 'string' },
+  expected: 'text',
 }

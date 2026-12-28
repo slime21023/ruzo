@@ -49,6 +49,7 @@ describe.each(['node', 'bun'])('on %s', (runtime) => {
     })
 
     expect([created.status, await created.json()]).toEqual([201, { id: 2, name: 'new', owner: 'ann', createdAt: expect.any(String) }])
+    expect(await (await fetch(`${url}/projects`)).json()).toHaveLength(2)
     expect((await fetch(`${url}/openapi.json`)).status).toBe(200)
     child.kill('SIGTERM')
     expect(await once(child, 'exit')).toEqual([0, null])

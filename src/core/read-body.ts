@@ -24,7 +24,10 @@ export async function readBody(
   request: Request,
   maxBytes: number,
 ): Promise<{ readonly body: unknown } | Refusal> {
-  if (!matchesMedia(request.headers.get('content-type'), reader.describe().contentType)) return new Refusal(415)
+  const { contentType } = reader.describe()
+  if (!matchesMedia(request.headers.get('content-type'), contentType)) {
+    return new Refusal(415, [{ message: `Expected the content type ${contentType}` }])
+  }
   if (Number(request.headers.get('content-length') ?? 0) > maxBytes) return new Refusal(413)
 
   const limited = limitBody(request, maxBytes)
@@ -38,4 +41,11 @@ export async function readBody(
   // A reader may have turned the failed read into an issue of its own.
   if (limited.isExceeded()) return new Refusal(413)
   return checked.issues ? new Refusal(422, checked.issues) : { body: checked.value }
+}
+
+/** Refuses NaN in particular, which `Number()` returns for a missing setting and which no size exceeds. */
+export function assertByteLimit(name: string, limit: number | undefined): void {
+  if (limit !== undefined && !(typeof limit === 'number' && limit >= 0)) {
+    throw new TypeError(`${name} must be a number of bytes, not ${String(limit)}`)
+  }
 }

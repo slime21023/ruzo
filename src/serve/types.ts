@@ -12,4 +12,6 @@ export interface Server {
 
 export interface Fetchable {
   readonly fetch: (request: Request) => Promise<Response>
+  /** Runs before the server accepts connections; when it fails, so does `serve`. */
+  readonly ready?: () => Promise<void>
 }

@@ -1,4 +1,5 @@
 import { createApp } from 'ruzo'
+import { accessLog, requestId, securityHeaders } from 'ruzo/filters'
 import { openApiDocument } from 'ruzo/openapi'
 import { routes } from './routes.ts'
 import { createServices } from './services.ts'
@@ -10,6 +11,9 @@ export default createApp({
     { id: 1, name: 'ruzo', owner: 'ann', createdAt: new Date('2026-01-01T00:00:00Z'), secret: 'hidden' },
   ]),
   filters: [
+    requestId(),
+    accessLog(),
+    securityHeaders(),
     openApiDocument({
       path: '/openapi.json',
       enabled: process.env.OPENAPI === 'on',

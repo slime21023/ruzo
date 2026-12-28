@@ -4,20 +4,21 @@ An action is a chain of steps that ends with its answers and a handler:
 
 ```ts
 export const create = Authenticated
-  .require(canCreate)
+  .authorize(canCreate)
   .body(NewProject)
   .returns({ 201: Project })
-  .handle((params, { user, body, services }) =>
+  .handle(({ user, body, services }) =>
     Created(services.projects.add(body.name, user.name)))
 ```
 
-Steps run in the order written. Each can use what the steps before it added to the context.
+Steps run in the order written. Every function you pass receives one object, the context. It starts with `params`, `services` and `request`, and each step can use what the steps before it added.
 
 | Step | Purpose | When it fails |
 | --- | --- | --- |
-| `authenticated(name, verify)` | Who is calling; adds `user` | 401 |
-| `.refine(load)` | Load something and add it to the context | The Result you return |
-| `.require(policy)` | May the caller do this | 403 |
+| `authenticated({ name, verify })` | Who is calling; adds `user` | 401 |
+| `.params<T>()` | State the parameters the action needs | 400 |
+| `.load(load)` | Load something and add it to the context | The Result you return |
+| `.authorize(policy)` | May the caller do this | 403 |
 | `.check(decide)` | Any other condition | The Result you return |
 | `.body(schema, { maxBytes })` | Read and check the body; adds `body` | 413, 415 or 422 |
 | `.doc({ summary })` | Words for OpenAPI | |
@@ -28,13 +29,16 @@ Put `.body()` after authentication, so that strangers cannot make the server rea
 
 ## Parameters
 
-An action states the parameters it needs, and `app()` checks that its route provides them:
+An action states the parameters it needs, and `createApp()` checks that its route provides them:
 
 ```ts
 Public
+  .params<{ id: number; page?: number }>()
   .returns({ 200: Project })
-  .handle(({ id }: { id: number }, { services }) => …)
+  .handle(({ params, services }) => …)   // params.id, params.page
 ```
+
+Path and query parameters arrive together, because an action does not know its URL. Query parameters are optional.
 
 ## Policies
 
@@ -45,7 +49,7 @@ export const isOwner = policy('project.owner',
   ({ user, project }: { user: User; project: Project }) => project.owner === user.name)
 ```
 
-It can be used only after the steps that provide its data. Requiring `isOwner` before a project was loaded does not compile.
+It can be used only after the steps that provide its data. Authorizing with `isOwner` before a project was loaded does not compile.
 
 Ruzo cannot know which action should have a policy. To review them all, run `ruzo routes`:
 
@@ -63,7 +67,6 @@ DELETE  /projects/:id  projects.remove  user    project.owner
 .returns({ 200: Project, 404: Message })
 .returns({ 202: json })
 .returns({ 204: empty })
-.returns()   // the same as { 200: json }
 ```
 
 | | Schema | `json` |
@@ -81,11 +84,12 @@ A handler that returns an undeclared status or a body that does not fit is a com
 `Ok`, `Created`, `Accepted`, `NoContent`, `BadRequest`, `Forbidden`, `NotFound` and `Conflict` cover common answers. `reply(status, body)` creates any other.
 
 ```ts
-withHeaders(Ok(project), ['cache-control', 'no-store'], ['set-cookie', 'a=1'])
+Ok(project, { headers: { 'cache-control': 'no-store' } })
+NoContent({ headers: { 'set-cookie': ['a=1', 'b=2'] } })   // one header for each value
 ```
 
 Extra headers are not listed in OpenAPI yet.
 
 ## Body size
 
-Bodies are limited to 1 MiB. Change this with `maxBodyBytes` in `app()`, or with `maxBytes` for one action. Bun also refuses bodies above 128 MiB on its own.
+Bodies are limited to 1 MiB. Change this with `maxBodyBytes` in `createApp()`, or with `maxBytes` for one action. Bun also refuses bodies above 128 MiB on its own.

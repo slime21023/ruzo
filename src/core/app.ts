@@ -44,20 +44,20 @@ export interface App {
   readonly ready: () => Promise<readonly Operation[]>
 }
 
-async function toResponse(name: string, result: Result, writer: ReplyWriter<unknown> | undefined): Promise<Response> {
-  if (!writer) throw new TypeError(`${name} returned the undeclared status ${result.status}`)
+async function toResponse(operation: string, result: Result, writer: ReplyWriter<unknown> | undefined): Promise<Response> {
+  if (!writer) throw new TypeError(`${operation} returned the undeclared status ${result.status}`)
   const written = await writer.write(result.body)
   if (written.issues) {
     const reasons = written.issues.map(({ path = [], message }) => `/${path.join('/')}: ${message}`).join('; ')
-    throw new TypeError(`${name} returned a ${result.status} body that does not fit its declaration (${reasons})`)
+    throw new TypeError(`${operation} returned a ${result.status} body that does not fit its declaration (${reasons})`)
   }
 
   const headers = new Headers()
   const media = writer.describe()
   if (media) headers.set('content-type', media.contentType)
-  for (const [header, value] of result.headers) {
-    if (header.toLowerCase() === 'content-type') headers.set(header, value)
-    else headers.append(header, value)
+  for (const [name, values] of Object.entries(result.headers)) {
+    if (name.toLowerCase() === 'content-type') headers.delete(name) // Replaces the one of the writer.
+    for (const value of [values].flat()) headers.append(name, value)
   }
   return new Response(written.value, { status: result.status, headers })
 }
@@ -70,7 +70,7 @@ function withoutBody(response: Response): Response {
 }
 
 /** Joins routes, controllers and services. Names and types that do not match are compile errors. */
-export function app<TRoutes extends Routes, S>(options: AppOptions<TRoutes, S>): App {
+export function createApp<TRoutes extends Routes, S>(options: AppOptions<TRoutes, S>): App {
   const table = createRouteTable(options.routes)
   const controllers: Readonly<Record<string, unknown>> = options.controllers
 

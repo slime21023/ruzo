@@ -1,15 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { Forbidden, GET, NoContent, NotFound, Ok, POST, Refusal, app, empty, json, policy, reply, withHeaders } from 'ruzo'
+import { Forbidden, GET, NoContent, NotFound, Ok, POST, Refusal, createApp, empty, json, policy, reply } from 'ruzo'
 import type { Action } from 'ruzo'
-import { actions } from 'ruzo/standard-schema'
+import { createActions } from 'ruzo/standard-schema'
 import { send } from './helpers.ts'
 
 interface Services { readonly names: readonly string[] }
-const { Public, authenticated } = actions<Services>()
-const User = authenticated('user', (request) => {
-  const name = request.headers.get('authorization')?.slice('Bearer '.length)
-  return name === undefined ? undefined : { name }
+const { Public, authenticated } = createActions<Services>()
+const User = authenticated({
+  name: 'user',
+  verify(request) {
+    const name = request.headers.get('authorization')?.slice('Bearer '.length)
+    return name === undefined ? undefined : { name }
+  },
 })
 const Name = z.object({ name: z.string().min(1) })
 const input = { request: new Request('http://test/'), services: { names: ['ann'] } }
@@ -17,14 +20,14 @@ const input = { request: new Request('http://test/'), services: { names: ['ann']
 /** Mounts one action at GET and POST /x. */
 function mount(action: Action<{}, Services>, onError: (error: unknown) => void = () => {}) {
   const routes = { x: { get: GET('/x'), post: POST('/x') } }
-  const server = app({ routes, controllers: { x: { get: action, post: action } }, services: () => input.services, onError })
+  const server = createApp({ routes, controllers: { x: { get: action, post: action } }, services: () => input.services, onError })
   return { server, get: routes.x.get(), post: routes.x.post() }
 }
 
 describe('running an action without HTTP', () => {
   it('returns the Result of its handler', async () => {
-    const find = Public.returns({ 200: Name, 404: json }).handle(({ i }: { i: number }, { services }) => {
-      const name = services.names[i]
+    const find = Public.params<{ i: number }>().returns({ 200: Name, 404: json }).handle(({ params, services }) => {
+      const name = services.names[params.i]
       return name === undefined ? NotFound('none') : Ok({ name })
     })
 
@@ -42,14 +45,14 @@ describe('steps', () => {
     expect(later).not.toHaveBeenCalled()
   })
 
-  it('pass what refine loads to the steps after it', async () => {
-    const action = Public.refine(() => ({ a: 1 })).refine((_, { a }) => ({ b: a + 1 })).returns().handle((_, { a, b }) => Ok([a, b]))
+  it('pass what load() finds to the steps after it', async () => {
+    const action = Public.load(() => ({ a: 1 })).load(({ a }) => ({ b: a + 1 })).returns({ 200: json }).handle(({ a, b }) => Ok([a, b]))
 
     expect(await action.run({}, input)).toMatchObject({ body: [1, 2] })
   })
 
-  it.each([false, {}, { status: 403, body: 'no', headers: [] }])('fail closed when untyped code makes check() return %j', async (outcome) => {
-    const action = Public.check((() => outcome) as unknown as () => undefined).returns().handle(() => Ok(1))
+  it.each([false, {}, { status: 403, body: 'no', headers: {} }])('fail closed when untyped code makes check() return %j', async (outcome) => {
+    const action = Public.check((() => outcome) as unknown as () => undefined).returns({ 200: json }).handle(() => Ok(1))
 
     await expect(action.run({}, input)).rejects.toThrow(TypeError)
   })
@@ -57,7 +60,7 @@ describe('steps', () => {
 
 describe('policies', () => {
   const isAnn = policy('is-ann', ({ user }: { user: { name: string } }) => user.name === 'ann')
-  const { server, get } = mount(User.require(isAnn).returns().handle(() => Ok(1)))
+  const { server, get } = mount(User.authorize(isAnn).returns({ 200: json }).handle(() => Ok(1)))
 
   it('answer 401 to strangers, 403 to others, and let the rest through', async () => {
     expect((await send(server, get)).status).toBe(401)
@@ -66,18 +69,18 @@ describe('policies', () => {
   })
 
   it('can be tested by calling them', () => {
-    expect(isAnn.allows({ user: { name: 'bob' } }, {})).toBe(false)
+    expect(isAnn.allows({ user: { name: 'bob' } })).toBe(false)
   })
 
   it('refuse anything but true', async () => {
-    const action = Public.require(policy('odd', (() => 'yes') as never)).returns().handle(() => Ok(1))
+    const action = Public.authorize(policy('odd', (() => 'yes') as never)).returns({ 200: json }).handle(() => Ok(1))
 
     expect(await action.run({}, input)).toBeInstanceOf(Refusal)
   })
 })
 
 describe('body', () => {
-  const echo = mount(User.body(Name, { maxBytes: 50 }).returns().handle((_, { body }) => Ok(body)))
+  const echo = mount(User.body(Name, { maxBytes: 50 }).returns({ 200: json }).handle(({ body }) => Ok(body)))
 
   it('passes the checked value', async () => {
     expect((await send(echo.server, echo.post, { user: 'ann', json: { name: 'n', extra: 1 } })).body).toEqual({ name: 'n' })
@@ -121,9 +124,9 @@ describe('body', () => {
 
   it('uses the limit of the app, and 1 MiB without one', async () => {
     const routes = { x: { post: POST('/x') } }
-    const controllers = { x: { post: Public.body(Name).returns().handle(() => Ok(1)) } }
-    const strict = app({ routes, controllers, services: () => input.services, maxBodyBytes: 20 })
-    const standard = app({ routes, controllers, services: () => input.services })
+    const controllers = { x: { post: Public.body(Name).returns({ 200: json }).handle(() => Ok(1)) } }
+    const strict = createApp({ routes, controllers, services: () => input.services, maxBodyBytes: 20 })
+    const standard = createApp({ routes, controllers, services: () => input.services })
     const sized = (length: number) => ({ json: { name: 'n'.repeat(length) } })
 
     expect((await send(strict, routes.x.post(), sized(20))).status).toBe(413)
@@ -144,8 +147,8 @@ describe('answers', () => {
     expect((await send(server, get)).body).toEqual({ name: 'n' })
   })
 
-  it('default to any JSON, unchecked', async () => {
-    const { server, get } = mount(Public.returns().handle(() => Ok({ any: [1, null] })))
+  it('may be any JSON, unchecked', async () => {
+    const { server, get } = mount(Public.returns({ 200: json }).handle(() => Ok({ any: [1, null] })))
 
     expect((await send(server, get)).body).toEqual({ any: [1, null] })
   })
@@ -158,8 +161,8 @@ describe('answers', () => {
   })
 
   it('carry extra headers, also repeated ones', async () => {
-    const { server, get } = mount(Public.returns().handle(() =>
-      withHeaders(Ok(1), ['cache-control', 'no-store'], ['set-cookie', 'a=1'], ['set-cookie', 'b=2'], ['Content-Type', 'application/geo+json'])))
+    const { server, get } = mount(Public.returns({ 200: json }).handle(() =>
+      Ok(1, { headers: { 'cache-control': 'no-store', 'set-cookie': ['a=1', 'b=2'], 'Content-Type': 'application/geo+json' } })))
     const { headers } = await send(server, get)
 
     expect(headers.get('cache-control')).toBe('no-store')
@@ -168,10 +171,10 @@ describe('answers', () => {
   })
 
   it.each([
-    ['an undeclared status', Public.returns().handle((() => reply(202, 1)) as never)],
+    ['an undeclared status', Public.returns({ 200: json }).handle((() => reply(202, 1)) as never)],
     ['a body that does not fit', Public.returns({ 200: Name }).handle((() => Ok({ name: 5 })) as never)],
-    ['nothing', Public.returns().handle((() => undefined) as never)],
-    ['undefined as JSON', Public.returns().handle(() => Ok(undefined))],
+    ['nothing', Public.returns({ 200: json }).handle((() => undefined) as never)],
+    ['undefined as JSON', Public.returns({ 200: json }).handle(() => Ok(undefined))],
   ])('become a reported 500 when the handler returns %s', async (_, action) => {
     const errors: unknown[] = []
     const { server, get } = mount(action, (error) => errors.push(error))

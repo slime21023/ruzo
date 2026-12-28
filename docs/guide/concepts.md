@@ -9,7 +9,7 @@
 | **Controller** | Keeping related actions in one ES module | Other controllers |
 | **App** | Joining routes, controllers and services into `fetch` | The runtime |
 
-Routes and actions meet only in `app()`. A missing action, a parameter of the wrong type or a missing service is a compile error there.
+Routes and actions meet only in `createApp()`. A missing action, a parameter of the wrong type or a missing service is a compile error there.
 
 ## How a request is handled
 

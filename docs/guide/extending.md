@@ -15,7 +15,7 @@ const log: Filter = async (request, next, target) => {
   return response
 }
 
-export default app({ routes, controllers, services, filters: [log] })
+export default createApp({ routes, controllers, services, filters: [log] })
 ```
 
 Because filters also see requests without a route, they can answer CORS preflights. They work with HTTP only and cannot give values to actions. Put shared logic that needs types into a step.
@@ -40,7 +40,7 @@ const photo: BodyReader<File> = {
 
 export const upload = Authenticated
   .body(photo, { maxBytes: 5_000_000 })
-  .returns()
+  .returns({ 201: json })
   .handle(…)
 ```
 

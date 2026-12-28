@@ -1,21 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
-import { GET, Ok, app } from 'ruzo'
+import { GET, Ok, createApp, json } from 'ruzo'
 import type { Filter } from 'ruzo'
-import { actions } from 'ruzo/standard-schema'
+import { createActions } from 'ruzo/standard-schema'
 import { send } from './helpers.ts'
 
-const { Public } = actions<{ readonly id: number }>()
+const { Public } = createActions<{ readonly id: number }>()
 const routes = { a: { one: GET('/one'), boom: GET('/boom') } }
 const controller = {
-  one: Public.returns().handle((_, { services }) => Ok(services.id)),
-  boom: Public.returns().handle(() => { throw new Error('private detail') }),
+  one: Public.returns({ 200: json }).handle(({ services }) => Ok(services.id)),
+  boom: Public.returns({ 200: json }).handle(() => { throw new Error('private detail') }),
 }
 const services = () => ({ id: 1 })
 
 describe('controllers', () => {
   it('can be loaded on first use', async () => {
     const load = vi.fn(async () => controller)
-    const server = app({ routes, controllers: { a: load }, services })
+    const server = createApp({ routes, controllers: { a: load }, services })
 
     expect(load).not.toHaveBeenCalled()
     expect((await send(server, routes.a.one())).body).toBe(1)
@@ -23,14 +23,14 @@ describe('controllers', () => {
 
   it('are all loaded and checked by ready(), without creating services', async () => {
     const create = vi.fn(services)
-    const operations = await app({ routes, controllers: { a: async () => controller }, services: create }).ready()
+    const operations = await createApp({ routes, controllers: { a: async () => controller }, services: create }).ready()
 
     expect(operations.map(({ name, route }) => [name, route.pattern])).toEqual([['a.one', '/one'], ['a.boom', '/boom']])
     expect(create).not.toHaveBeenCalled()
   })
 
   it('make ready() fail when an action is missing', async () => {
-    const server = app({ routes, controllers: { a: { one: controller.one } as never }, services })
+    const server = createApp({ routes, controllers: { a: { one: controller.one } as never }, services })
 
     await expect(server.ready()).rejects.toThrow('a.boom has no action')
   })
@@ -39,7 +39,7 @@ describe('controllers', () => {
 describe('services', () => {
   it('are created for each matched request, possibly asynchronously', async () => {
     let id = 0
-    const server = app({ routes, controllers: { a: controller }, services: async () => ({ id: ++id }) })
+    const server = createApp({ routes, controllers: { a: controller }, services: async () => ({ id: ++id }) })
     await send(server, { method: 'GET', url: '/none' })
 
     expect((await send(server, routes.a.one())).body).toBe(1)
@@ -50,7 +50,7 @@ describe('services', () => {
 describe('errors', () => {
   it('are reported and answered without their message', async () => {
     const onError = vi.fn()
-    const server = app({ routes, controllers: { a: controller }, services, onError })
+    const server = createApp({ routes, controllers: { a: controller }, services, onError })
     const { status, body } = await send(server, routes.a.boom())
 
     expect([status, body]).toEqual([500, { title: 'Internal Server Error', status: 500 }])
@@ -60,7 +60,7 @@ describe('errors', () => {
   it('in onError itself still give an answer', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     const onError = () => { throw new Error('logger down') }
-    const server = app({ routes, controllers: { a: controller }, services, onError })
+    const server = createApp({ routes, controllers: { a: controller }, services, onError })
 
     expect((await send(server, routes.a.boom())).status).toBe(500)
     log.mockRestore()
@@ -68,7 +68,7 @@ describe('errors', () => {
 })
 
 describe('filters', () => {
-  const create = (...filters: Filter[]) => app({ routes, controllers: { a: controller }, services, filters, onError: () => {} })
+  const create = (...filters: Filter[]) => createApp({ routes, controllers: { a: controller }, services, filters, onError: () => {} })
 
   it('wrap each other, the first outermost', async () => {
     const order: string[] = []
@@ -103,9 +103,9 @@ describe('filters', () => {
 
   it('may replace the request', async () => {
     const echo = { x: { show: GET('/x') } }
-    const server = app({
+    const server = createApp({
       routes: echo,
-      controllers: { x: { show: Public.returns().handle((_, { request }) => Ok(request.headers.get('x-id'))) } },
+      controllers: { x: { show: Public.returns({ 200: json }).handle(({ request }) => Ok(request.headers.get('x-id'))) } },
       services,
       filters: [(request, next) => next(new Request(request, { headers: { 'x-id': '7' } }))],
     })

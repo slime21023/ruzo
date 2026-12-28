@@ -30,10 +30,19 @@ type PathNames<TPattern extends string> = TPattern extends `${infer THead}/${inf
 type ParamValue<T> = T extends Param<infer TValue> ? TValue : never
 type Flatten<T> = { [K in keyof T]: T[K] } & {}
 
-/** Path parameters are required and default to strings; every other parameter is an optional query parameter. */
-type RouteParams<TPattern extends string, TParams> = Flatten<
-  & { [K in PathNames<TPattern>]: K extends keyof TParams ? ParamValue<TParams[K]> : string }
-  & { [K in Exclude<keyof TParams, PathNames<TPattern>>]?: ParamValue<TParams[K]> }
+type Refuse<TNames extends PropertyKey> = { readonly [K in TNames]: never }
+
+export interface RouteOptions<TPattern extends string, TPath, TQuery> {
+  /** Types of the path parameters. Those left out are strings; a name that is not in the pattern is an error. */
+  readonly params?: TPath & Refuse<Exclude<keyof TPath, PathNames<TPattern>>>
+  /** Query parameters, all optional. Actions receive them together with the path parameters, so names must differ. */
+  readonly query?: TQuery & Refuse<keyof TQuery & PathNames<TPattern>>
+}
+
+/** What a URL is built from and what an action receives: path and query parameters together. */
+type RouteParams<TPattern extends string, TPath, TQuery> = Flatten<
+  & { [K in PathNames<TPattern>]: K extends keyof TPath ? ParamValue<TPath[K]> : string }
+  & { [K in keyof TQuery]?: ParamValue<TQuery[K]> }
 >
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -63,14 +72,13 @@ function formatPathValue(pattern: string, name: string, param: Param<any>, value
   return encodeURIComponent(text)
 }
 
-function defineRoute<TPattern extends string, TParams extends ParamMap>(
-  method: string,
-  pattern: TPattern,
-  params: TParams | undefined,
-): Route<RouteParams<TPattern, TParams>> {
+function defineRoute(method: string, pattern: string, params: ParamMap, query: ParamMap): Route<any> {
   const names = pathNames(pattern)
-  const path: ParamMap = Object.fromEntries(names.map((name) => [name, params?.[name] ?? str]))
-  const query: ParamMap = Object.fromEntries(Object.entries(params ?? {}).filter(([name]) => !names.includes(name)))
+  const unknown = Object.keys(params).find((name) => !names.includes(name))
+  if (unknown !== undefined) throw new TypeError(`Route "${pattern}" has no path parameter "${unknown}"`)
+  const repeated = Object.keys(query).find((name) => names.includes(name))
+  if (repeated !== undefined) throw new TypeError(`Route "${pattern}" uses "${repeated}" in both its path and its query`)
+  const path: ParamMap = Object.fromEntries(names.map((name) => [name, params[name] ?? str]))
 
   const buildCall = (values: Readonly<Record<string, unknown>> = {}): Call => {
     const segments = pattern.split('/').map((segment) => {
@@ -85,15 +93,14 @@ function defineRoute<TPattern extends string, TParams extends ParamMap>(
     const url = segments.join('/')
     return { method, url: search.size > 0 ? `${url}?${search}` : url }
   }
-  // The public type is computed from the pattern, which the implementation cannot follow.
-  return Object.assign(buildCall, { method, pattern, path, query }) as unknown as Route<RouteParams<TPattern, TParams>>
+  return Object.assign(buildCall, { method, pattern, path, query })
 }
 
 const forMethod = (method: string) =>
-  <const TPattern extends string, TParams extends ParamMap = {}>(
+  <const TPattern extends string, TPath extends ParamMap = {}, TQuery extends ParamMap = {}>(
     pattern: TPattern,
-    params?: TParams,
-  ): Route<RouteParams<TPattern, TParams>> => defineRoute(method, pattern, params)
+    { params, query }: RouteOptions<TPattern, TPath, TQuery> = {},
+  ): Route<RouteParams<TPattern, TPath, TQuery>> => defineRoute(method, pattern, params ?? {}, query ?? {})
 
 /** Also answers HEAD, without a body. */
 export const GET = forMethod('GET')

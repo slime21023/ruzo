@@ -1,7 +1,7 @@
-export { app } from './core/app.ts'
+export { createApp } from './core/app.ts'
 export type { App, AppOptions, ControllerFor, Operation } from './core/app.ts'
 export { actionsFor } from './core/action.ts'
-export type { Action, ActionInput, Actions, DeclaredSteps, Doc, Steps } from './core/action.ts'
+export type { Action, ActionInput, Actions, AuthenticatedOptions, DeclaredSteps, Doc, Steps } from './core/action.ts'
 export type { Filter, FilterTarget } from './core/filter.ts'
 export { empty, json } from './core/media.ts'
 export type { BodyReader, Checked, Issue, JsonCodec, Media, ReplyWriter } from './core/media.ts'
@@ -11,9 +11,9 @@ export { policy } from './core/policy.ts'
 export type { Policy } from './core/policy.ts'
 export { Refusal } from './core/refusal.ts'
 export {
-  Accepted, BadRequest, Conflict, Created, Forbidden, NoContent, NotFound, Ok, reply, withHeaders,
+  Accepted, BadRequest, Conflict, Created, Forbidden, NoContent, NotFound, Ok, reply,
 } from './core/result.ts'
-export type { HeaderPair, Result } from './core/result.ts'
+export type { Result, ResultHeaders, ResultOptions } from './core/result.ts'
 export { DELETE, GET, PATCH, POST, PUT } from './core/route.ts'
-export type { Call, Route, Routes } from './core/route.ts'
+export type { Call, Route, RouteOptions, Routes } from './core/route.ts'
 export type { Kit, SchemaKit } from './core/schema-kit.ts'

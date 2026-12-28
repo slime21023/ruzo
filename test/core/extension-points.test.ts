@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { Created, GET, Ok, POST, app, json } from 'ruzo'
+import { Created, GET, Ok, POST, createApp, json } from 'ruzo'
 import type { BodyReader, ReplyWriter } from 'ruzo'
 import { openapi } from 'ruzo/openapi'
-import { actions } from 'ruzo/standard-schema'
+import { createActions } from 'ruzo/standard-schema'
 
 // Written only against the public interfaces, as a user would.
 const stream = (contentType: string): ReplyWriter<ReadableStream<Uint8Array>> => ({
@@ -21,12 +21,12 @@ const file = <const N extends string>(field: N): BodyReader<{ readonly [K in N]:
   },
 })
 
-const { Public } = actions<{}>()
+const { Public } = createActions<{}>()
 const encoder = new TextEncoder()
 const routes = { a: { report: GET('/report'), upload: POST('/upload') } }
 
 function createServer(release: Promise<void> = Promise.resolve()) {
-  return app({
+  return createApp({
     routes,
     controllers: {
       a: {
@@ -38,7 +38,7 @@ function createServer(release: Promise<void> = Promise.resolve()) {
             controller.close()
           },
         }))),
-        upload: Public.body(file('photo'), { maxBytes: 5000 }).returns({ 201: json }).handle((_, { body }) =>
+        upload: Public.body(file('photo'), { maxBytes: 5000 }).returns({ 201: json }).handle(({ body }) =>
           Created([body.photo.name, body.photo.size])),
       },
     },

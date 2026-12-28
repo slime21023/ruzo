@@ -7,34 +7,36 @@ const notFound = () => NotFound({ message: 'No such project' })
 
 export const list = Public
   .doc({ summary: 'List projects' })
+  .params<{ page?: number }>()
   .returns({ 200: Type.Array(Project) })
-  .handle(({ page = 1 }: { page?: number }, { services }) =>
-    Ok([...services.projects.list(page)]))
+  .handle(({ params, services }) => Ok([...services.projects.list(params.page ?? 1)]))
 
 export const show = Public
   .doc({ summary: 'Get one project' })
+  .params<{ id: number }>()
   .returns({ 200: Project, 404: Message })
-  .handle(({ id }: { id: number }, { services }) => {
-    const project = services.projects.find(id)
+  .handle(({ params, services }) => {
+    const project = services.projects.find(params.id)
     return project ? Ok(project) : notFound()
   })
 
 export const create = Authenticated
-  .require(canCreate)
+  .authorize(canCreate)
   .body(NewProject)
   .returns({ 201: Project })
-  .handle((_, { user, body, services }) =>
-    Created(services.projects.add(body.name, user.name)))
+  .handle(({ user, body, services }) => Created(services.projects.add(body.name, user.name)))
 
-const WithProject = Authenticated.refine(({ id }: { id: number }, { services }) => {
-  const project = services.projects.find(id)
-  return project ? { project } : notFound()
-})
+const WithProject = Authenticated
+  .params<{ id: number }>()
+  .load(({ params, services }) => {
+    const project = services.projects.find(params.id)
+    return project ? { project } : notFound()
+  })
 
 export const remove = WithProject
-  .require(isOwner)
+  .authorize(isOwner)
   .returns({ 204: empty, 404: Message })
-  .handle((_, { project, services }) => {
+  .handle(({ project, services }) => {
     services.projects.remove(project.id)
     return NoContent()
   })

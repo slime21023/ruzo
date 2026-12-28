@@ -2,9 +2,9 @@ import { DELETE, GET, POST, int } from 'ruzo'
 
 export const routes = {
   projects: {
-    list: GET('/projects', { page: int }),
-    show: GET('/projects/:id', { id: int }),
+    list: GET('/projects', { query: { page: int } }),
+    show: GET('/projects/:id', { params: { id: int } }),
     create: POST('/projects'),
-    remove: DELETE('/projects/:id', { id: int }),
+    remove: DELETE('/projects/:id', { params: { id: int } }),
   },
 }

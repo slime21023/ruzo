@@ -12,7 +12,7 @@ This page builds a small projects API. The complete code is in [`examples/projec
 
 <<< @/../examples/projects/routes.ts
 
-`:id` is a path parameter. A parameter that is not in the path, such as `page`, is an optional query parameter.
+`params` gives the types of the path parameters; those you leave out are strings. `query` lists the query parameters, which are always optional. An action receives both together as `params`, so their names must differ.
 
 ## 2. Describe the data
 
@@ -20,7 +20,7 @@ This page builds a small projects API. The complete code is in [`examples/projec
 
 ## 3. Set up actions
 
-`actions<Services>()` creates the starting points for every action. Import it from the entry point of your [schema library](./schemas).
+`createActions<Services>()` creates the starting points for every action. Import it from the entry point of your [schema library](./schemas).
 
 <<< @/../examples/projects/actions.ts
 

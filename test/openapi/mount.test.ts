@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { GET, Ok, app } from 'ruzo'
+import { GET, Ok, createApp, json } from 'ruzo'
 import { mountOpenApi } from 'ruzo/openapi'
 import type { MountOptions } from 'ruzo/openapi'
-import { actions } from 'ruzo/standard-schema'
+import { createActions } from 'ruzo/standard-schema'
 import { send } from '../core/helpers.ts'
 
 const routes = { a: { one: GET('/one') } }
-const inner = app({ routes, controllers: { a: { one: actions<{}>().Public.returns().handle(() => Ok(1)) } }, services: () => ({}) })
+const inner = createApp({ routes, controllers: { a: { one: createActions<{}>().Public.returns({ 200: json }).handle(() => Ok(1)) } }, services: () => ({}) })
 const mount = (options: Partial<MountOptions>) =>
   mountOpenApi(inner, { path: '/openapi.json', enabled: true, document: () => ({ openapi: '3.1.1' }), ...options })
 const request = { method: 'GET', url: '/openapi.json' }

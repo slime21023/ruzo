@@ -3,9 +3,10 @@ import fc from 'fast-check'
 import Type from 'typebox'
 import type { TSchema } from 'typebox'
 import { Clean, Clone } from 'typebox/value'
-import { actions } from 'ruzo/typebox'
+import { json } from 'ruzo'
+import { createActions } from 'ruzo/typebox'
 
-const { Public } = actions<{}>()
+const { Public } = createActions<{}>()
 const Instant = Type.Codec(Type.String({ format: 'date-time' }))
   .Decode((text) => new Date(text))
   .Encode((date) => date.toISOString())
@@ -13,7 +14,7 @@ const Instant = Type.Codec(Type.String({ format: 'date-time' }))
 const Item = Type.Object({ at: Instant })
 
 async function read(schema: TSchema, wire: unknown) {
-  const reader = Public.body(schema).returns().handle(() => undefined as never).body
+  const reader = Public.body(schema).returns({ 200: json }).handle(() => undefined as never).body
   return reader?.read(new Request('http://test/', { method: 'POST', body: JSON.stringify(wire) }))
 }
 async function write(schema: TSchema, value: unknown): Promise<unknown> {

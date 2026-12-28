@@ -61,4 +61,4 @@ const typeBoxKit: Kit<TypeBoxKit> = {
 }
 
 /** Actions whose schemas come from TypeBox. */
-export const actions = actionsFor(typeBoxKit)
+export const createActions = actionsFor(typeBoxKit)

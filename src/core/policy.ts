@@ -1,10 +1,7 @@
 /** A named yes/no rule about the caller. It never touches HTTP, so it can be tested by calling `allows`. */
-export interface Policy<in N, in C> {
+export interface Policy<in C> {
   readonly name: string
-  allows(context: C, params: N): boolean | Promise<boolean>
+  allows(context: C): boolean | Promise<boolean>
 }
 
-export const policy = <C, N = {}>(
-  name: string,
-  allows: (context: C, params: N) => boolean | Promise<boolean>,
-): Policy<N, C> => ({ name, allows })
+export const policy = <C>(name: string, allows: (context: C) => boolean | Promise<boolean>): Policy<C> => ({ name, allows })

@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import Type from 'typebox'
 import type { TSchema } from 'typebox'
-import { DELETE, GET, NoContent, Ok, POST, app, empty, int, json, policy } from 'ruzo'
+import { DELETE, GET, NoContent, Ok, POST, createApp, empty, int, json, policy } from 'ruzo'
 import { openapi } from 'ruzo/openapi'
-import { actions } from 'ruzo/typebox'
+import { createActions } from 'ruzo/typebox'
 
-const { Public, authenticated } = actions<{}>()
-const User = authenticated('user', () => ({}))
+const { Public, authenticated } = createActions<{}>()
+const User = authenticated({ name: 'user', verify: () => ({}) })
 const info = { title: 't', version: '1' }
 const security = { user: { type: 'http', scheme: 'bearer' } }
 
 function appReturning(...schemas: TSchema[]) {
   const routes = { a: Object.fromEntries(schemas.map((_, i) => [`s${i}`, GET(`/s${i}`)])) }
   const a = Object.fromEntries(schemas.map((schema, i) => [`s${i}`, Public.returns({ 200: schema }).handle(() => undefined as never)]))
-  return app({ routes, controllers: { a }, services: () => { throw new Error('services must not be created') } })
+  return createApp({ routes, controllers: { a }, services: () => { throw new Error('services must not be created') } })
 }
 
 describe('operations', () => {
-  const routes = { items: { show: GET('/items/:id', { id: int, page: int }), add: POST('/items'), remove: DELETE('/items/:id') } }
+  const routes = { items: { show: GET('/items/:id', { params: { id: int }, query: { page: int } }), add: POST('/items'), remove: DELETE('/items/:id') } }
   const items = {
-    show: Public.doc({ summary: 'Show', deprecated: true }).returns().handle(() => Ok(1)),
+    show: Public.doc({ summary: 'Show', deprecated: true }).returns({ 200: json }).handle(() => Ok(1)),
     add: User.body(Type.Object({ a: Type.Number() })).returns({ 201: json, 403: json }).handle(() => undefined as never),
-    remove: User.require(policy('p', () => true)).returns({ 204: empty }).handle(() => NoContent()),
+    remove: User.authorize(policy('p', () => true)).returns({ 204: empty }).handle(() => NoContent()),
   }
-  const document = openapi({ app: app({ routes, controllers: { items }, services: () => ({}) }), info, security })
+  const document = openapi({ app: createApp({ routes, controllers: { items }, services: () => ({}) }), info, security })
 
   it('describe names, parameters and words', async () => {
     expect(await document).toMatchObject({
@@ -95,7 +95,7 @@ describe('mistakes', () => {
 
   it('fail when a security scheme is missing', async () => {
     const routes = { a: { me: GET('/me') } }
-    const server = app({ routes, controllers: { a: { me: User.returns().handle(() => Ok(1)) } }, services: () => ({}) })
+    const server = createApp({ routes, controllers: { a: { me: User.returns({ 200: json }).handle(() => Ok(1)) } }, services: () => ({}) })
 
     await expect(openapi({ app: server, info })).rejects.toThrow(/a\.me.*security\.user/)
   })

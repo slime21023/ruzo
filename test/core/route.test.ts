@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { GET, Ok, POST, app, int, str } from 'ruzo'
-import { actions } from 'ruzo/standard-schema'
+import { GET, Ok, POST, createApp, int, str, json } from 'ruzo'
+import { createActions } from 'ruzo/standard-schema'
 import { send } from './helpers.ts'
 
-const { Public } = actions<{}>()
-const ok = Public.returns().handle(() => Ok('ok'))
+const { Public } = createActions<{}>()
+const ok = Public.returns({ 200: json }).handle(() => Ok('ok'))
 
 describe('building a URL', () => {
   it('fills path parameters and leaves out missing query parameters', () => {
-    const show = GET('/projects/:id/files/:name', { id: int, page: int, q: str })
+    const show = GET('/projects/:id/files/:name', { params: { id: int }, query: { page: int, q: str } })
 
     expect(show({ id: 7, name: 'a b/c' })).toEqual({ method: 'GET', url: '/projects/7/files/a%20b%2Fc' })
     expect(show({ id: 7, name: 'x', page: 2, q: 'a&b' }).url).toBe('/projects/7/files/x?page=2&q=a%26b')
@@ -25,17 +25,25 @@ describe('defining a route', () => {
     expect(() => GET(pattern)).toThrow(TypeError)
   })
 
+  it('rejects a path parameter that the pattern does not have', () => {
+    expect(() => GET('/items/:id', { params: { idd: int } as never })).toThrow(/"idd"/)
+  })
+
+  it('rejects a query parameter named like a path parameter', () => {
+    expect(() => GET('/items/:id', { query: { id: int } as never })).toThrow(/"id"/)
+  })
+
   it('rejects a route that an earlier one always hides', () => {
     const routes = { a: { show: GET('/items/:id'), create: GET('/items/new') } }
 
-    expect(() => app({ routes, controllers: { a: { show: ok, create: ok } }, services: () => ({}) })).toThrow(/a\.create.*a\.show/)
+    expect(() => createApp({ routes, controllers: { a: { show: ok, create: ok } }, services: () => ({}) })).toThrow(/a\.create.*a\.show/)
   })
 
   it('accepts a fixed segment written before a parameter', async () => {
     const routes = { a: { create: GET('/items/new'), show: GET('/items/:id') } }
-    const server = app({
+    const server = createApp({
       routes,
-      controllers: { a: { create: Public.returns().handle(() => Ok('create')), show: Public.returns().handle(() => Ok('show')) } },
+      controllers: { a: { create: Public.returns({ 200: json }).handle(() => Ok('create')), show: Public.returns({ 200: json }).handle(() => Ok('show')) } },
       services: () => ({}),
     })
 
@@ -47,15 +55,15 @@ describe('defining a route', () => {
 describe('matching a request', () => {
   const routes = {
     a: {
-      item: GET('/items/:id', { id: int, page: int }),
-      add: POST('/items/:id', { id: int }),
+      item: GET('/items/:id', { params: { id: int }, query: { page: int } }),
+      add: POST('/items/:id', { params: { id: int } }),
       cafe: GET('/café'),
     },
   }
-  const server = app({
+  const server = createApp({
     routes,
     controllers: {
-      a: { item: Public.returns().handle((params: { id: number; page?: number }) => Ok(params)), add: ok, cafe: ok },
+      a: { item: Public.params<{ id: number; page?: number }>().returns({ 200: json }).handle(({ params }) => Ok(params)), add: ok, cafe: ok },
     },
     services: () => ({}),
   })
@@ -99,10 +107,10 @@ describe('matching a request', () => {
   })
 
   it('reads back every value that a URL was built from', async () => {
-    const echo = { a: { show: GET('/x/:name', { q: str }) } }
-    const echoServer = app({
+    const echo = { a: { show: GET('/x/:name', { query: { q: str } }) } }
+    const echoServer = createApp({
       routes: echo,
-      controllers: { a: { show: Public.returns().handle((params: { name: string; q?: string }) => Ok(params)) } },
+      controllers: { a: { show: Public.params<{ name: string; q?: string }>().returns({ 200: json }).handle(({ params }) => Ok(params)) } },
       services: () => ({}),
     })
     const text = fc.string({ unit: 'grapheme' })

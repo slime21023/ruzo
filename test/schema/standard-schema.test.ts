@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
 import { z } from 'zod'
-import { Ok } from 'ruzo'
-import { actions } from 'ruzo/standard-schema'
+import { Ok, json } from 'ruzo'
+import { createActions } from 'ruzo/standard-schema'
 
-const { Public } = actions<{}>()
+const { Public } = createActions<{}>()
 
 it('uses the input side for bodies and applies transforms', async () => {
-  const action = Public.body(z.object({ at: z.string().transform((text) => new Date(text)) })).returns().handle((_, { body }) => Ok(body.at.getTime()))
+  const action = Public.body(z.object({ at: z.string().transform((text) => new Date(text)) })).returns({ 200: json }).handle(({ body }) => Ok(body.at.getTime()))
   const request = new Request('http://test/', { method: 'POST', body: '{"at":"1970-01-01T00:00:01Z"}', headers: { 'content-type': 'application/json' } })
 
   expect(await action.run({}, { request, services: {} })).toMatchObject({ body: 1000 })

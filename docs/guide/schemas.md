@@ -1,6 +1,6 @@
 # Schemas
 
-The entry point you import `actions` from decides which schema library an app uses.
+The entry point you import `createActions` from decides which schema library an app uses.
 
 | Library | Import |
 | --- | --- |
@@ -26,15 +26,16 @@ The older `@sinclair/typebox` 0.x is not supported.
 ## Zod
 
 ```ts
+import { Created, json } from 'ruzo'
 import { z } from 'zod'
-import { actions } from 'ruzo/standard-schema'
+import { createActions } from 'ruzo/standard-schema'
 
-export const { Public } = actions<Services>()
+export const { Public } = createActions<Services>()
 
 export const create = Public
   .body(z.object({ name: z.string().min(1) }))
-  .returns()
-  .handle((params, { body }) => Ok(body.name))
+  .returns({ 201: json })
+  .handle(({ body }) => Created(body.name))
 ```
 
 A transform runs in one direction only, so an answer goes through the schema as the input of its transforms.

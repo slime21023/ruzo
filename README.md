@@ -14,7 +14,7 @@ import { GET, int } from 'ruzo'
 
 export const routes = {
   projects: {
-    show: GET('/projects/:id', { id: int }),
+    show: GET('/projects/:id', { params: { id: int } }),
   },
 }
 ```
@@ -26,26 +26,27 @@ import { Public } from '../actions.ts'
 import { Message, Project } from '../schemas.ts'
 
 export const show = Public
+  .params<{ id: number }>()
   .returns({ 200: Project, 404: Message })
-  .handle(({ id }: { id: number }, { services }) => {
-    const project = services.projects.find(id)
+  .handle(({ params, services }) => {
+    const project = services.projects.find(params.id)
     return project ? Ok(project) : NotFound({ message: 'No such project' })
   })
 ```
 
 ```ts
 // main.ts
-import { app } from 'ruzo'
+import { createApp } from 'ruzo'
 import { serve } from 'ruzo/serve'
 import { routes } from './routes.ts'
 import { createServices } from './services.ts'
 
-const server = app({
+const app = createApp({
   routes,
   controllers: { projects: () => import('./controllers/projects.ts') },
   services: () => createServices(),
 })
-await serve(server, { port: 3000 })
+await serve(app, { port: 3000 })
 ```
 
 A missing action, a parameter of the wrong type or an undeclared answer does not compile. [`examples/projects`](examples/projects) is a complete application with authentication, policies and OpenAPI.

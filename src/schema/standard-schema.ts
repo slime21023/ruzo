@@ -50,4 +50,4 @@ const standardKit: Kit<StandardKit> = {
 }
 
 /** Actions whose schemas come from any Standard Schema library, such as Zod. */
-export const actions = actionsFor(standardKit)
+export const createActions = actionsFor(standardKit)

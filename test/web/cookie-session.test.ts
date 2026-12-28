@@ -64,6 +64,8 @@ describe('cookieSession', () => {
     ['a short secret', { secret: 'secret' }, 'at least 32 characters'],
     ['a short earlier secret', { secret: [SECRET, ''] }, 'at least 32 characters'],
     ['no secrets', { secret: [] }, 'at least 32 characters'],
+    ['a maxAge of zero', { maxAge: 0 }, 'maxAge in whole seconds'],
+    ['a negative maxAge', { maxAge: -1 }, 'maxAge in whole seconds'],
     ['no maxAge', { maxAge: Number.NaN }, 'maxAge in whole seconds'],
     ['a wrong name', { name: 'a b' }, 'cannot name a cookie'],
   ])('refuses %s when it is created', (_name, options, message) => {

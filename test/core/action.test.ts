@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { Forbidden, GET, NoContent, NotFound, Ok, POST, Refusal, createApp, empty, json, policy, reply } from 'ruzo'
+import {
+  Accepted, BadRequest, Conflict, Created, Forbidden, GET, NoContent, NotFound, Ok, POST, Refusal, createApp, empty, json, policy, reply,
+} from 'ruzo'
 import type { Action } from 'ruzo'
 import { createActions } from 'ruzo/standard-schema'
 import { send } from './helpers.ts'
@@ -121,6 +123,16 @@ describe('policies', () => {
     expect(isAnn.allows({ user: { name: 'bob' } })).toBe(false)
   })
 
+  it('answer 401 also when verify() returns null, as many databases do', async () => {
+    const action = authenticated({ name: 'user', verify: (() => null) as never }).returns({ 200: json }).handle(() => Ok(1))
+
+    expect(await action.run({}, input)).toMatchObject({ status: 401 })
+  })
+
+  it('cannot call a way of signing in "public"', () => {
+    expect(() => authenticated({ name: 'public', verify: () => ({}) })).toThrow('"public" is reserved')
+  })
+
   it('refuse anything but true', async () => {
     const action = Public.authorize(policy('odd', (() => 'yes') as never)).returns({ 200: json }).handle(() => Ok(1))
 
@@ -148,7 +160,18 @@ describe('body', () => {
       method: 'POST', body: '{', headers: { 'content-type': 'application/json', authorization: 'Bearer ann' },
     }))
 
-    expect(response.status).toBe(422)
+    expect([response.status, await response.json()]).toMatchObject([422, { errors: [{ message: 'Invalid JSON' }] }])
+  })
+
+  it.each([
+    ['in other letters and with parameters', 'Application/JSON ; charset=utf-8', 200],
+    ['that only starts the same', 'application/json5', 415],
+    ['that is missing', undefined, 415],
+  ])('checks a content type %s', async (_name, type, status) => {
+    const headers = { authorization: 'Bearer ann', ...(type === undefined ? {} : { 'content-type': type }) }
+    const body = new TextEncoder().encode('{"name":"n"}') // Text would bring a content type of its own.
+
+    expect((await echo.server.fetch(new Request('http://test/x', { method: 'POST', body, headers }))).status).toBe(status)
   })
 
   it('answers 415 for another content type and names the right one', async () => {
@@ -226,6 +249,16 @@ describe('answers', () => {
     expect((await send(server, get)).body).toEqual({ at: '1970-01-01T00:00:00.000Z' })
   })
 
+  it.each([
+    ['Ok', Ok, 200], ['Created', Created, 201], ['Accepted', Accepted, 202], ['BadRequest', BadRequest, 400],
+    ['Forbidden', Forbidden, 403], ['NotFound', NotFound, 404], ['Conflict', Conflict, 409],
+  ])('created with %s have its status, body and headers', async (_name, create, status) => {
+    const { server, get } = mount(Public.returns({ [status]: json }).handle((() => create('text', { headers: { 'x-a': '1' } })) as never))
+    const answer = await send(server, get)
+
+    expect([answer.status, answer.body, answer.headers.get('x-a')]).toEqual([status, 'text', '1'])
+  })
+
   it.each([[204, json], [304, Name], [99, json], [600, json]])('cannot declare %s with the given content', (status, schema) => {
     expect(() => Public.returns({ [status]: schema } as { 200: typeof json })).toThrow(TypeError)
   })
@@ -251,6 +284,7 @@ describe('answers', () => {
     ['an undeclared status', Public.returns({ 200: json }).handle((() => reply(202, 1)) as never)],
     ['a body that does not fit', Public.returns({ 200: Name }).handle((() => Ok({ name: 5 })) as never)],
     ['nothing', Public.returns({ 200: json }).handle((() => undefined) as never)],
+    ['content for a status without any', Public.returns({ 204: empty }).handle((() => reply(204, 'text')) as never)],
     ['undefined as JSON', Public.returns({ 200: json }).handle(() => Ok(undefined))],
   ])('become a reported 500 when the handler returns %s', async (_, action) => {
     const errors: unknown[] = []

@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readlink, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { GET, Ok, createApp, json } from 'ruzo'
-import type { App } from 'ruzo'
+import type { App, Filter } from 'ruzo'
 import { createActions } from 'ruzo/standard-schema'
 import { staticFiles } from 'ruzo/static'
 
@@ -35,6 +35,12 @@ beforeAll(async () => {
 afterAll(() => rm(root, { recursive: true, force: true }))
 
 const send = (path: string, init?: RequestInit) => app.fetch(new Request(`http://test${path}`, init))
+
+/** An app without routes, so every answer comes from the filter. */
+function serveOnly(filter: Filter, onError: (error: unknown) => void = () => {}) {
+  const own = createApp({ routes: {}, controllers: {}, services: () => ({}), filters: [filter], onError })
+  return (path: string, init?: RequestInit) => own.fetch(new Request(`http://test${path}`, init))
+}
 
 describe('staticFiles', () => {
   it('serves files with their type', async () => {
@@ -73,6 +79,44 @@ describe('staticFiles', () => {
     '/assets//site.css', '/assets/site.css%00', '/assets/site.css/x', '/assets/C:%5Csecret.txt', `/assets/${'x'.repeat(300)}`,
   ])('answers 404 for %s', async (path) => {
     expect((await send(path)).status).toBe(404)
+  })
+
+  it('answers 304 to any version when asked with *', async () => {
+    expect((await send('/assets/site.css', { headers: { 'if-none-match': '*' } })).status).toBe(304)
+  })
+
+  it('uses another cache-control, also for 304', async () => {
+    const own = serveOnly(staticFiles({ at: '/assets', from: pathToFileURL(`${root}/public/`), cacheControl: 'max-age=60' }))
+    const found = await own('/assets/site.css')
+    const known = await own('/assets/site.css', { headers: { 'if-none-match': '*' } })
+    await found.body?.cancel()
+
+    expect([found, known].map(({ status, headers }) => [status, headers.get('cache-control')])).toEqual([[200, 'max-age=60'], [304, 'max-age=60']])
+  })
+
+  it('reports a file that exists but cannot be opened, rather than hiding it as a 404', async () => {
+    await symlink(join(root, 'public/loop'), join(root, 'public/loop')) // Fails for every user, unlike missing permissions.
+    const onError = vi.fn<(error: unknown) => void>()
+
+    expect((await serveOnly(staticFiles({ at: '/assets', from: pathToFileURL(`${root}/public/`) }), onError)('/assets/loop')).status).toBe(500)
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'ELOOP' }), expect.anything())
+  })
+
+  // Only Linux lists the open files of a process.
+  it.runIf(process.platform === 'linux')('closes every file, whatever the answer', async () => {
+    const openFiles = async () => {
+      const targets = await Promise.all((await readdir('/proc/self/fd')).map((fd) => readlink(`/proc/self/fd/${fd}`).catch(() => '')))
+      return targets.filter((target) => target.startsWith(join(root, 'public')))
+    }
+    const reading = await send('/assets/big.bin')
+    await expect.poll(openFiles).toHaveLength(1)
+    await reading.body?.cancel()
+    await (await send('/assets/big.bin')).text()
+    await send('/assets/big.bin', { method: 'HEAD' })
+    await send('/assets/big.bin', { headers: { 'if-none-match': '*' } })
+    await send('/assets/sub')
+
+    await expect.poll(openFiles).toEqual([])
   })
 
   it('answers only reads, and lets routes go first', async () => {

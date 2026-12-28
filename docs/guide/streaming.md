@@ -4,27 +4,9 @@
 
 `events(schema)` declares a stream of events. The action returns an async generator, and the `data` of every event is checked against the schema like any other answer:
 
-```ts
-import { events } from 'ruzo/typebox' // or 'ruzo/standard-schema'
+<<< @/code/streaming/events.ts#snippet
 
-export const progress = Authenticated
-  .params<{ id: number }>()
-  .returns({ 200: events(Progress) })
-  .handle(({ params, services, request }) =>
-    Ok(services.jobs.watch(params.id, request.signal)))
-```
-
-```ts
-async function* watch(id: number, signal: AbortSignal) {
-  const updates = subscribe(id)
-  signal.addEventListener('abort', () => updates.close())
-  try {
-    for await (const progress of updates) yield { data: progress, id: String(progress.step) }
-  } finally {
-    updates.close()
-  }
-}
-```
+<<< @/code/streaming/generator.ts#snippet
 
 An event may also have an `event` name and an `id`. Browsers send the last id in the `last-event-id` header when they reconnect.
 
@@ -38,15 +20,7 @@ Some proxies collect answers before passing them on. For nginx, add the header `
 
 `stream(contentType)` sends text and bytes from an async generator, or a web `ReadableStream`:
 
-```ts
-import { stream } from 'ruzo/formats'
-
-export const report = Public
-  .returns({ 200: stream('text/csv') })
-  .handle(({ services }) => Ok(services.rowsAsCsv(), {
-    headers: { 'content-disposition': 'attachment; filename="report.csv"' },
-  }))
-```
+<<< @/code/streaming/stream.ts#snippet
 
 The next piece is produced only when the client has room for it.
 
@@ -54,12 +28,7 @@ The next piece is produced only when the client has room for it.
 
 As a body, the same `stream` gives the handler a `ReadableStream`, so a large file never has to fit into memory:
 
-```ts
-export const importVideo = Authenticated
-  .body(stream('video/*'), { maxBytes: 2_000_000_000 })
-  .returns({ 201: json })
-  .handle(async ({ body, services }) => Created(await services.storage.save(body)))
-```
+<<< @/code/streaming/upload.ts#snippet
 
 Reading fails once the body exceeds the limit, and the client gets a 413. Remove what was stored until then, for example in a `catch`.
 

@@ -31,12 +31,13 @@ src/
   serve/       entry `ruzo/serve`: node.ts and bun.ts
   cli/         the `ruzo` command
 test/
-  core/ schema/ openapi/ filters/ formats/ web/ static/ serve/ cli/   run on Node.js and Bun
+  core/ schema/ openapi/ filters/ formats/ web/ static/ serve/ cli/ docs/   run on Node.js and Bun
   types/       what must and must not compile
   package/     the packed package, installed into a copy of the example
 examples/projects/   a complete API, also used by tests and documentation
 examples/notes/      web pages with forms and sign-in, also used by tests
 docs/                VitePress site
+  code/              the TypeScript examples of the guide and the README, by page
 ```
 
 ## Module boundaries
@@ -62,3 +63,9 @@ oxlint enforces the imports and globals. `tsconfig.json` checks everything porta
 A new function that users provide gets the cases in `UNEXPECTED` of `test/core/action.test.ts`, and each mistake that must not compile gets a case in `test/types`.
 
 Tests use Vitest, never `bun test`, and import the package by name. Test behaviour through the public API. Properties use fast-check with a fixed seed; to explore further, change the seed temporarily.
+
+## Examples in the documentation
+
+`bun run typecheck` compiles every TypeScript example, so write them as files in `docs/code/<page>/` and never in the Markdown. The guide includes them with `<<< @/code/actions/policy.ts#snippet`. Only the part between `// #region snippet` and `// #endregion snippet` is shown; put what the example takes for granted, such as `routes`, before it.
+
+GitHub cannot include files, so the README repeats those in `docs/code/readme/`. A test compares them.

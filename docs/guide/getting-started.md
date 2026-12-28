@@ -73,14 +73,7 @@ This serves the app on `http://localhost:3000`, loads it again after every chang
 
 ## 8. Start a server in production
 
-```ts
-// main.ts
-import { serve } from 'ruzo/serve'
-import app from './app.ts'
-
-const server = await serve(app, { port: 3000 })
-process.once('SIGTERM', () => void server.close())
-```
+<<< @/code/getting-started/main.ts
 
 ```sh
 node main.ts   # or: bun main.ts
@@ -90,7 +83,4 @@ node main.ts   # or: bun main.ts
 
 An app is a function from `Request` to `Response`, so tests need no server. The route table builds the URLs:
 
-```ts
-const { method, url } = routes.projects.show({ id: 1 })
-const response = await app.fetch(new Request(`http://test${url}`, { method }))
-```
+<<< @/code/getting-started/testing.ts#snippet

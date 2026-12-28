@@ -27,17 +27,6 @@ The older `@sinclair/typebox` 0.x is not supported.
 
 ## Zod
 
-```ts
-import { Created, json } from 'ruzo'
-import { z } from 'zod'
-import { createActions } from 'ruzo/standard-schema'
-
-export const { Public } = createActions<Services>()
-
-export const create = Public
-  .body(z.object({ name: z.string().min(1) }))
-  .returns({ 201: json })
-  .handle(({ body }) => Created(body.name))
-```
+<<< @/code/schemas/zod.ts#snippet
 
 A transform runs in one direction only, so an answer goes through the schema as the input of its transforms.

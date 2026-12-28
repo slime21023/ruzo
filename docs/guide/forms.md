@@ -2,20 +2,7 @@
 
 `form` reads what an HTML form or `FormData` sends:
 
-```ts
-import { int, json, str } from 'ruzo'
-import { file, form, optional } from 'ruzo/formats'
-
-export const upload = Authenticated
-  .body(form({
-    title: str,
-    year: optional(int),
-    photo: file({ maxBytes: 5_000_000 }),
-  }))
-  .returns({ 201: json })
-  .handle(async ({ body, services }) =>
-    Created(await services.photos.add(body.title, body.photo)))
-```
+<<< @/code/forms/upload.ts#snippet
 
 | Field | Value | Accepts |
 | --- | --- | --- |

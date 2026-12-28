@@ -29,9 +29,12 @@ export interface AppOptions<TRoutes extends Routes, S> {
    */
   readonly services: () => S | Promise<S>
   readonly filters?: readonly Filter[]
-  /** Limit for actions that set none of their own. Defaults to 1 MiB. */
+  /** Limit for actions whose `body` step and body format set none. Defaults to 1 MiB. */
   readonly maxBodyBytes?: number
-  /** Receives every error that became a 500. Defaults to `console.error`. */
+  /**
+   * Receives every error that became a 500, and those of a streamed answer. The latter come after the status was sent,
+   * so the connection is cut instead. Defaults to `console.error`.
+   */
   readonly onError?: (error: unknown, context: ErrorContext) => void
 }
 
@@ -58,7 +61,35 @@ export interface App {
   readonly ready: () => Promise<void>
 }
 
-async function toResponse(operation: string, result: Result, writer: ReplyWriter<unknown> | undefined): Promise<Response> {
+/** Passes a stream on and reports its failure, which comes too late for a 500. */
+function reportFailure(source: ReadableStream<Uint8Array>, report: (error: unknown) => void): ReadableStream<Uint8Array> {
+  const reader = source.getReader()
+  let isCancelled = false
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        if (isCancelled) return // The client left while this read was waiting.
+        if (done) controller.close()
+        else controller.enqueue(value)
+      } catch (error) {
+        report(error)
+        controller.error(error)
+      }
+    },
+    cancel(reason) {
+      isCancelled = true
+      return reader.cancel(reason)
+    },
+  }, { highWaterMark: 0 }) // Nothing is read before the client asks for it.
+}
+
+async function toResponse(
+  operation: string,
+  result: Result,
+  writer: ReplyWriter<unknown> | undefined,
+  report: (error: unknown) => void,
+): Promise<Response> {
   if (!writer) throw new TypeError(`${operation} returned the undeclared status ${result.status}`)
   const written = await writer.write(result.body)
   if (written.issues) {
@@ -73,7 +104,8 @@ async function toResponse(operation: string, result: Result, writer: ReplyWriter
     if (name.toLowerCase() === 'content-type') headers.delete(name) // Replaces the one of the writer.
     for (const value of [values].flat()) headers.append(name, value)
   }
-  return new Response(written.value, { status: result.status, headers })
+  const body = written.value instanceof ReadableStream ? reportFailure(written.value, report) : written.value
+  return new Response(body, { status: result.status, headers })
 }
 
 function withoutBody(response: Response): Response {
@@ -137,7 +169,7 @@ export function createApp<TRoutes extends Routes, S>(options: AppOptions<TRoutes
     const services = await getServices()
     const outcome = await action.run(read.params, { request, services, maxBodyBytes: options.maxBodyBytes })
     if (outcome instanceof Refusal) return problem(outcome.status, outcome.errors)
-    return toResponse(entry.name, outcome, action.returns[outcome.status])
+    return toResponse(entry.name, outcome, action.returns[outcome.status], (error) => report(error, { request, target: entry }))
   }
 
   const report = (error: unknown, context: ErrorContext): void => {

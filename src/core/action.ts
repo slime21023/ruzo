@@ -104,8 +104,14 @@ export interface DeclaredSteps<P, S, C, A> {
   handle(handler: (context: C) => A | Promise<A>): Action<P, S, keyof P>
 }
 
+/** One request on its way through the steps. */
+interface Run extends ActionInput<any> {
+  /** Set by the `body` step. */
+  isBodyExceeded?: () => boolean
+}
+
 // The builder is typed by Steps; inside, steps of every type share one list.
-type Step = (context: any, input: ActionInput<any>) => unknown
+type Step = (context: any, run: Run) => unknown
 
 /** What a step without values answers. A symbol, so that a forgotten return cannot be mistaken for it. */
 const CONTINUE = Symbol('continue')
@@ -166,16 +172,27 @@ function extendContext(context: object, values: unknown): object {
   return { ...context, ...values }
 }
 
-async function runPlan(plan: Plan, handler: Step, params: unknown, input: ActionInput<unknown>): Promise<Result | Refusal> {
-  let context: object = { params, request: input.request, services: input.services }
+async function runSteps(plan: Plan, handler: Step, params: unknown, run: Run): Promise<Result | Refusal> {
+  let context: object = { params, request: run.request, services: run.services }
   for (const step of plan.steps) {
-    const outcome = await step(context, input)
+    const outcome = await step(context, run)
     if (outcome instanceof Refusal || isResult(outcome)) return outcome
     if (outcome !== CONTINUE) context = extendContext(context, outcome)
   }
-  const result = await handler(context, input)
+  const result = await handler(context, run)
   if (!isResult(result)) throw new TypeError(`handle() must return a Result such as Ok(), not ${describeValue(result)}`)
   return result
+}
+
+async function runPlan(plan: Plan, handler: Step, params: unknown, input: ActionInput<unknown>): Promise<Result | Refusal> {
+  const run: Run = { ...input }
+  try {
+    return await runSteps(plan, handler, params, run)
+  } catch (error) {
+    // The handler was reading the body as a stream when it grew too large.
+    if (run.isBodyExceeded?.()) return new Refusal(413)
+    throw error
+  }
 }
 
 function buildSteps(plan: Plan): unknown {
@@ -186,8 +203,8 @@ function buildSteps(plan: Plan): unknown {
     // Only the types change: the route has already read and checked the values.
     params: () => buildSteps(plan),
     load: (load: Step) => add(load),
-    check: (decide: Step) => add(async (context, input) => {
-      const outcome = await decide(context, input)
+    check: (decide: Step) => add(async (context, run) => {
+      const outcome = await decide(context, run)
       if (outcome === undefined) return CONTINUE
       if (isResult(outcome)) return outcome
       throw new TypeError(`check() must return undefined or a Result, not ${describeValue(outcome)}`)
@@ -200,11 +217,14 @@ function buildSteps(plan: Plan): unknown {
       if (plan.body) throw new TypeError('An action reads its body once; body() was called twice')
       assertByteLimit('maxBytes', options.maxBytes)
       const reader = toReader(plan.kit, schema)
-      return add(
-        (_context, { request, maxBodyBytes }) =>
-          readBody(reader, request, options.maxBytes ?? maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES),
-        { body: reader },
-      )
+      assertByteLimit('maxBytes of the body format', reader.maxBytes)
+      return add(async (_context, run) => {
+        const maxBytes = options.maxBytes ?? reader.maxBytes ?? run.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES
+        const read = await readBody(reader, run.request, maxBytes)
+        if (read instanceof Refusal) return read
+        run.isBodyExceeded = read.isExceeded
+        return { body: read.body }
+      }, { body: reader })
     },
     doc: (doc: Doc) => buildSteps({ ...plan, doc: { ...plan.doc, ...doc } }),
     returns(declared: Readonly<Record<string, unknown>>) {

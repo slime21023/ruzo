@@ -24,7 +24,7 @@ Because filters also see requests without a route, they can answer CORS prefligh
 
 ## Body readers
 
-A `BodyReader` turns a request into a value. This one accepts a file:
+A `BodyReader` turns a request into a value. Forms and files are covered by [`form`](./forms); this shows what a reader of your own looks like:
 
 ```ts
 import type { BodyReader } from 'ruzo'

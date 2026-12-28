@@ -12,6 +12,7 @@ Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of t
 - `ruzo/filters` with `cors`, `requestId`, `accessLog` and `securityHeaders`.
 - Named policies, and `ruzo routes` to list them for every route.
 - `ruzo/typebox` and `ruzo/standard-schema` for schemas, `ruzo/openapi` and the `ruzo openapi` command for documents, and `ruzo/serve` for Node.js and Bun.
+- `form` with `file`, `files` and `optional` in `ruzo/formats` for HTML forms and uploads.
 - `stream` in `ruzo/formats` for raw bodies and answers, and `events` in the schema entry points for server-sent events.
 - Extension points for filters, body formats and reply formats, including streamed bodies and answers.
 

@@ -62,7 +62,8 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
 
   beforeAll(async () => {
     project = installExample()
-    dev = spawn(runtime, [cli, 'dev', '--port', '0'], { cwd: project, stdio: ['ignore', 'pipe', 'pipe'] })
+    write('.env', '')
+    dev = spawn(runtime, [cli, 'dev', '--port', '0'], { cwd: project, env: { ...process.env, SET_OUTSIDE: 'outside' }, stdio: ['ignore', 'pipe', 'pipe'] })
     dev.stdout?.setEncoding('utf8').on('data', (chunk: string) => { log += chunk })
     dev.stderr?.setEncoding('utf8').on('data', (chunk: string) => { log += chunk })
     try {
@@ -151,6 +152,18 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
     expect((await response).status).toBe(200)
   })
 
+  it('loads .env again after every change, except for variables that are already set', async () => {
+    edit(CONTROLLER, '=> Ok([...services.projects.list(params.page ?? 1)])',
+      '=> Ok(services.projects.list(1).map((project) => ({ ...project, name: `${process.env.FROM_FILE} ${process.env.SET_OUTSIDE}` })))')
+    read('.env') // Restored after the test.
+    for (const value of ['first', 'second']) {
+      replace('.env', `FROM_FILE=${value}\nSET_OUTSIDE=file\n`)
+      expect((await readJson(`${url}/projects`)).body).toMatchObject([{ name: `${value} outside` }])
+    }
+    rmSync(join(project, '.env'))
+    expect((await readJson(`${url}/projects`)).body).toMatchObject([{ name: 'undefined outside' }])
+  })
+
   it('ignores saves without a change, and installed packages', async () => {
     const before = reloads()
     replace(CONTROLLER, read(CONTROLLER))
@@ -178,6 +191,29 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
 
     expect([page.status, page.text()]).toEqual([500, ''])
   })
+})
+
+describe.each(['node', 'bun'])('ruzo dev on %s with .env from the start', (runtime) => {
+  it('takes the port from it, and forgets its old values', async () => {
+    const project = installExample()
+    writeFileSync(join(project, '.env'), 'PORT=0\nGREETING=first\n')
+    writeFileSync(join(project, 'services.ts'), `${readFileSync(join(project, 'services.ts'), 'utf8')}\nconsole.log('greeting:', process.env.GREETING)\n`)
+    const { PORT: _, ...env } = process.env
+    const dev = spawn(runtime, [cli, 'dev', '--no-typecheck'], { cwd: project, env, stdio: ['ignore', 'pipe', 'inherit'] })
+    const ended = new Promise((resolve) => dev.on('close', resolve))
+    onTestFinished(async () => {
+      dev.kill()
+      await ended
+      rmSync(project, { recursive: true, force: true, maxRetries: 10 })
+    })
+    let log = ''
+    dev.stdout.setEncoding('utf8').on('data', (chunk: string) => { log += chunk })
+
+    await expect.poll(() => log, SLOW).toMatch(/greeting: first[^]*Ready/)
+    expect(log).not.toContain('localhost:3000')
+    writeFileSync(join(project, '.env'), 'PORT=0\nGREETING=second\n')
+    await expect.poll(() => log, SLOW).toContain('greeting: second')
+  }, 90_000)
 })
 
 describe('ruzo dev refuses to start', () => {

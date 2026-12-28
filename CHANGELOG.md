@@ -10,6 +10,7 @@ Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of t
 
 - A central route table with typed parameters, controllers as ES modules, and actions that declare access, body and answers.
 - `ruzo dev`, which reloads the app after every change, checks its types and shows errors in the browser.
+- Every `ruzo` command loads `.env`, and `ruzo dev` reloads the app when it changes.
 - `ruzo/filters` with `cors`, `requestId`, `accessLog` and `securityHeaders`.
 - Named policies, and `ruzo routes` to list them for every route.
 - `ruzo/typebox` and `ruzo/standard-schema` for schemas, `ruzo/openapi` and the `ruzo openapi` command for documents, and `ruzo/serve` for Node.js and Bun.

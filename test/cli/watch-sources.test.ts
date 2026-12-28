@@ -41,6 +41,18 @@ it('finds changed, new and deleted files without notifications', async () => {
   expect(changes).toEqual([['a.ts'], [join('lib', 'b.ts')], [join('lib', 'b.ts')]])
 })
 
+it('finds a new .env, but only in the directory itself', async () => {
+  const { root, sources, changes } = setUp()
+
+  mkdirSync(join(root, 'lib'))
+  writeFileSync(join(root, 'lib/.env'), 'A=1')
+  writeFileSync(join(root, '.env'), 'A=1')
+  sources.check()
+  await vi.waitUntil(() => changes.length === 1)
+
+  expect(changes).toEqual([['.env']])
+})
+
 it('ignores packages, other kinds of files and files that did not change', async () => {
   const { root, sources, changes } = setUp()
 

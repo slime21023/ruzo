@@ -12,7 +12,7 @@ await server.close()
 
 The import resolves to the implementation for the runtime. `serve` first loads every controller and creates the services, and fails when they do. `close()` stops accepting connections and waits for the running requests.
 
-Read settings from `process.env` in your start-up file. Neither the core nor actions depend on it.
+Read settings from `process.env` in your start-up file. Neither the core nor actions depend on it. For `.env` files, see [Development](./development#settings-in-env).
 
 ## Other WinterTC runtimes
 

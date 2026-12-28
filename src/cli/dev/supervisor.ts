@@ -10,6 +10,7 @@ export type State =
 export interface SupervisorOptions {
   readonly root: string
   readonly entry: string
+  readonly env: NodeJS.ProcessEnv
   readonly checkTypes: (signal: AbortSignal) => Promise<readonly Problem[]>
   readonly onReload: (changed: readonly string[]) => void
   readonly onState: (state: State, durationMs: number) => void
@@ -26,7 +27,7 @@ export interface Supervisor {
 }
 
 /** Keeps the newest version of the app running, and knows why when it cannot. */
-export function createSupervisor({ root, entry, checkTypes, onReload, onState }: SupervisorOptions): Supervisor {
+export function createSupervisor({ root, entry, env, checkTypes, onReload, onState }: SupervisorOptions): Supervisor {
   let state: State | undefined // Undefined from the first sign of a change until the outcome is known.
   let unconfirmed: State | undefined // The state to return to when a save changed nothing.
   let known = Promise.withResolvers<void>()
@@ -63,7 +64,7 @@ export function createSupervisor({ root, entry, checkTypes, onReload, onState }:
     // Stopped before the next one starts, so both never hold the same database or file.
     await app?.stop()
     if (signal.aborted) return
-    const started = app = startApp(entry, root)
+    const started = app = startApp(entry, root, env)
     let end: Problem | undefined
     void started.ended.then((problem) => {
       end = problem

@@ -20,6 +20,7 @@ type State = { kind: 'running'; url: string } | { kind: 'broken'; problems: Prob
 let state: State | undefined // undefined while a run is being prepared
 let settled = Promise.withResolvers<void>()
 let version = 0
+let before: State | undefined // the state to return to when a save changed nothing
 let child: ChildProcess | undefined
 let abort = new AbortController()
 const pages = new Set<ServerResponse>()
@@ -58,6 +59,7 @@ function start(mine: number): Promise<Message> {
 }
 
 function become(next: State): void {
+  before = undefined
   state = next
   if (next.kind === 'broken') {
     for (const p of next.problems) console.error(`\n✗ ${p.file ? `${p.file}:${p.line}:${p.column} ` : ''}${p.title}\n${p.text}`)
@@ -110,33 +112,46 @@ function explain(message: IncomingMessage, out: ServerResponse, problems: Proble
   out.on('close', () => pages.delete(out))
 }
 
-const server = createServer(async (message, out) => {
+async function whenSettled(out: ServerResponse): Promise<State | undefined> {
   const deadline = Date.now() + PATIENCE_MS
   while (!state && Date.now() < deadline && !out.destroyed) {
     await Promise.race([settled.promise, new Promise((done) => setTimeout(done, deadline - Date.now()).unref())])
   }
-  if (state?.kind !== 'running') return explain(message, out, state?.problems ?? [])
-  const upstream = forward(state.url + '/', { method: message.method, path: message.url, headers: message.rawHeaders as never, agent: false, setHost: false }, (answer) => {
-    out.writeHead(answer.statusCode ?? 502, answer.rawHeaders)
-    answer.pipe(out)
-    answer.on('error', () => out.destroy())
+  return state
+}
+
+async function answer(message: IncomingMessage, out: ServerResponse, isRetry = false): Promise<void> {
+  if (!isRetry && state) sources.check()
+  const now = await whenSettled(out)
+  if (now?.kind !== 'running') return explain(message, out, now?.problems ?? [])
+  const upstream = forward(now.url + '/', { method: message.method, path: message.url, headers: message.rawHeaders as never, agent: false, setHost: false }, (reply) => {
+    out.writeHead(reply.statusCode ?? 502, reply.rawHeaders)
+    reply.pipe(out)
+    reply.on('error', () => out.destroy())
   })
-  upstream.on('error', () => { if (out.headersSent) out.destroy(); else out.writeHead(502).end('ruzo dev: the app stopped while it was answering\n') })
+  upstream.on('error', () => {
+    if (out.destroyed) return
+    if (out.headersSent) out.destroy()
+    // A reload cut it off before an answer began. Reading twice is safe; anything else must not run twice.
+    else if (!isRetry && state !== now && ['GET', 'HEAD'].includes(message.method!)) void answer(message, out, true)
+    else out.writeHead(502).end('ruzo dev: the app stopped while it was answering\n')
+  })
   out.on('close', () => upstream.destroy())
   message.pipe(upstream)
-})
+}
+
+const server = createServer((message, out) => { void answer(message, out) })
 server.once('error', (error) => { console.error(error.message); process.exit(2) })
 server.listen(Number(values.port), 'localhost', () => {
   const address = server.address()
   console.log(`ruzo dev on http://localhost:${typeof address === 'object' ? address?.port : values.port} (${process.versions.bun ? `Bun ${process.versions.bun}` : `Node.js ${process.version}`})`)
 })
 // Requests wait from the first sign of a change, so none is answered by the old code.
-let before: State | undefined
-watchSources(root, {
+const sources = watchSources(root, {
   touched() { if (state) { before = state; state = undefined; settled = Promise.withResolvers() } },
   settled(files) {
     if (files.length) { before = undefined; console.log(`↻ ${files.join(', ')}`); void run() }
-    else if (before) { state = before; before = undefined; settled.resolve() } // Saved without a change.
+    else if (before && !state) { state = before; before = undefined; settled.resolve() } // Saved without a change.
   },
 })
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => { version++; void stop(child).then(() => process.exit(0)) })

@@ -8,19 +8,21 @@ const isSource = (name: string) => /\.([cm]?[jt]s|json)$/.test(name)
 const SETTLE_MS = 60
 
 /** Watches directories, never files: editors that save by replacing a file give it a new inode. */
-export function watchSources(root: string, on: { touched(): void; settled(files: string[]): void }): () => void {
+export function watchSources(root: string, on: { touched(): void; settled(files: string[]): void }): { check(): void; close(): void } {
   const contents = new Map<string, string>()
+  const stamps = new Map<string, string>()
+  const stamp = (file: string) => { const found = statSync(file, { throwIfNoEntry: false }); return found ? `${found.mtimeMs}:${found.size}:${found.ino}` : '' }
   const watchers = new Map<string, FSWatcher>()
   const pending = new Set<string>()
   let timer: NodeJS.Timeout | undefined
-  const read = (file: string) => { try { return readFileSync(file, 'utf8') } catch { return undefined } }
+  const read = (file: string) => { stamps.set(file, stamp(file)); try { return readFileSync(file, 'utf8') } catch { return undefined } }
 
   const flush = () => {
     const changed: string[] = []
     for (const file of pending) {
       const now = read(file)
       if (now === contents.get(file)) continue // Touched, or written twice with the same text.
-      if (now === undefined) contents.delete(file); else contents.set(file, now)
+      if (now === undefined) { contents.delete(file); stamps.delete(file) } else contents.set(file, now)
       changed.push(relative(root, file))
     }
     pending.clear()
@@ -55,5 +57,9 @@ export function watchSources(root: string, on: { touched(): void; settled(files:
   }
   scan(root, false)
   if (native) watchers.set(root, watch(root, { recursive: true }, (_, name) => { if (name) seen(join(root, name)) }))
-  return () => { for (const watcher of watchers.values()) watcher.close() }
+  return {
+    /** Compares the known files with the disk. Notifications may be late, or missing on network drives. */
+    check() { for (const [file, known] of stamps) if (stamp(file) !== known) touch(file) },
+    close() { for (const watcher of watchers.values()) watcher.close() },
+  }
 }

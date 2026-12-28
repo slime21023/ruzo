@@ -111,19 +111,38 @@ export type FormValue<F> = Flatten<
   & { readonly [K in OptionalNames<F>]?: FieldValue<F[K]> }
 >
 
+/** A form that can also be read by `attempt`. */
+export interface FormReader<F extends FormFields> extends BodyReader<FormValue<F>> {
+  readonly fields: F
+}
+
 /** Room for the text fields and the parts between files. */
 const TEXT_BYTES = 1024 * 1024
+
+const readFormData = (request: Request): Promise<FormData | undefined> => request.formData().catch(() => undefined)
+
+function checkFields<F extends FormFields>(fields: F, data: FormData): Checked<FormValue<F>> {
+  const issues: Issue[] = []
+  const values: [string, unknown][] = []
+  for (const [name, field] of Object.entries(fields)) {
+    const checked = toField(field).parse(data.getAll(name))
+    if (checked.issues) issues.push(...checked.issues.map(({ message }) => ({ message, path: [name] })))
+    else if (checked.value !== undefined) values.push([name, checked.value])
+  }
+  return issues.length > 0 ? { issues } : { value: Object.fromEntries(values) as FormValue<F> }
+}
 
 /**
  * Reads what an HTML form sends. A form with files is `multipart/form-data`, any other is
  * `application/x-www-form-urlencoded`. The whole body is held in memory; use `stream` for large files.
  */
-export function form<const F extends FormFields>(fields: F): BodyReader<FormValue<F>> {
+export function form<const F extends FormFields>(fields: F): FormReader<F> {
   const entries = Object.entries(fields).map(([name, field]) => [name, toField(field)] as const)
   const fileBytes = entries.flatMap(([, field]) => field.fileBytes ?? [])
   const contentType = fileBytes.length > 0 ? 'multipart/form-data' : 'application/x-www-form-urlencoded'
 
   return {
+    fields,
     ...(fileBytes.length > 0 ? { maxBytes: fileBytes.reduce((total, bytes) => total + bytes, TEXT_BYTES) } : {}),
     describe: () => ({
       contentType,
@@ -134,20 +153,36 @@ export function form<const F extends FormFields>(fields: F): BodyReader<FormValu
       },
     }),
     async read(request) {
-      let data: FormData
-      try {
-        data = await request.formData()
-      } catch {
-        return issue(`Expected a form as ${contentType}`)
-      }
-      const issues: Issue[] = []
-      const values: [string, unknown][] = []
-      for (const [name, field] of entries) {
-        const checked = field.parse(data.getAll(name))
-        if (checked.issues) issues.push(...checked.issues.map(({ message }) => ({ message, path: [name] })))
-        else if (checked.value !== undefined) values.push([name, checked.value])
-      }
-      return issues.length > 0 ? { issues } : { value: Object.fromEntries(values) as FormValue<F> }
+      const data = await readFormData(request)
+      return data ? checkFields(fields, data) : issue(`Expected a form as ${contentType}`)
     },
   }
 }
+
+export type Attempt<F extends FormFields> =
+  | { readonly ok: true; readonly value: FormValue<F> }
+  | {
+    readonly ok: false
+    /** What is wrong, by field. */
+    readonly errors: { readonly [K in keyof F]?: string }
+    /** The text that was sent for each field, to fill in the form again. Blank for files. */
+    readonly texts: { readonly [K in keyof F]: string }
+  }
+
+/** Gives a form to the handler also when fields are wrong, so that it can be shown again instead of a plain 422. */
+export const attempt = <const F extends FormFields>(reader: FormReader<F>): BodyReader<Attempt<F>> => ({
+  ...reader,
+  async read(request) {
+    const data = await readFormData(request)
+    if (!data) return issue(`Expected a form as ${reader.describe().contentType}`)
+    const checked = checkFields(reader.fields, data)
+    if (!checked.issues) return { value: { ok: true, value: checked.value } }
+
+    const errors = Object.fromEntries(checked.issues.map(({ message, path = [] }) => [path[0], message]))
+    const texts = Object.fromEntries(Object.keys(reader.fields).map((name) => {
+      const text = data.get(name)
+      return [name, typeof text === 'string' ? text : '']
+    }))
+    return { value: { ok: false, errors, texts } as Attempt<F> }
+  },
+})

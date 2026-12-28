@@ -24,6 +24,7 @@ export default defineConfig({
           { text: 'Schemas', link: '/guide/schemas' },
           { text: 'Forms and uploads', link: '/guide/forms' },
           { text: 'Streaming', link: '/guide/streaming' },
+          { text: 'Web pages', link: '/guide/web-pages' },
           { text: 'Filters', link: '/guide/filters' },
           { text: 'OpenAPI', link: '/guide/openapi' },
           { text: 'Runtimes', link: '/guide/runtimes' },

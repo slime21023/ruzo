@@ -1,6 +1,6 @@
 # Ruzo
 
-Ruzo is an HTTP API framework for TypeScript in the style of [Play](https://www.playframework.com): a central route table, controllers that are plain ES modules, and actions that declare what they accept and answer. It runs on Node.js and Bun.
+Ruzo is a framework for HTTP APIs and server-rendered pages in TypeScript, in the style of [Play](https://www.playframework.com): a central route table, controllers that are plain ES modules, and actions that declare what they accept and answer. It runs on Node.js and Bun.
 
 **Documentation: https://slime21023.github.io/ruzo/**
 
@@ -61,6 +61,7 @@ A missing action, a parameter of the wrong type or an undeclared answer does not
 | `ruzo/openapi` | Creating and serving an OpenAPI document |
 | `ruzo/filters` | CORS, request ids, access log and security headers |
 | `ruzo/formats` | Forms, file uploads and raw streams |
+| `ruzo/web` | HTML pages, redirects and error pages |
 | `ruzo/serve` | Servers for Node.js and Bun |
 
 The `ruzo` command writes the OpenAPI document (`ruzo openapi`) and lists routes with their policies (`ruzo routes`).

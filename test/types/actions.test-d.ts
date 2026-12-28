@@ -4,8 +4,9 @@ import { z } from 'zod'
 import { Created, DELETE, Forbidden, GET, NoContent, NotFound, Ok, POST, createApp, empty, int, json, policy, str } from 'ruzo'
 import type { BodyReader, ReplyWriter } from 'ruzo'
 import { createActions as createStandardActions, events as standardEvents } from 'ruzo/standard-schema'
-import { file, files, form, optional, stream } from 'ruzo/formats'
+import { attempt, file, files, form, optional, stream } from 'ruzo/formats'
 import { createActions, events } from 'ruzo/typebox'
+import { SeeOther, html, page } from 'ruzo/web'
 
 interface Services { find(id: number): Row | undefined }
 interface Row { id: number; owner: string; at: Date }
@@ -261,5 +262,30 @@ describe('forms', () => {
     file()
     // @ts-expect-error a schema is not a field
     form({ title: Type.String() })
+  })
+})
+
+describe('pages', () => {
+  it('take markup only', () => {
+    Public.returns({ 200: page }).handle(() => Ok(html`<p>${'a'}${1}${undefined}${[html`b`]}</p>`))
+    // @ts-expect-error plain text could be anything
+    Public.returns({ 200: page }).handle(() => Ok('<p>'))
+    // @ts-expect-error an object has no text
+    void html`${{ a: 1 }}`
+    // @ts-expect-error a forgotten await
+    void html`${Promise.resolve('a')}`
+  })
+
+  it('must look at whether a form is right before using it', () => {
+    Public.body(attempt(form({ name: str, count: optional(int) }))).returns({ 303: empty, 422: page }).handle(({ body }) => {
+      // @ts-expect-error the form may be wrong
+      void body.value
+      if (body.ok) {
+        expectTypeOf(body.value).toEqualTypeOf<{ readonly name: string; readonly count?: number }>()
+        return SeeOther(GET('/')())
+      }
+      expectTypeOf(body.texts).toEqualTypeOf<{ readonly name: string; readonly count: string }>()
+      return { ...Ok(html`${body.errors.name}`), status: 422 } as const
+    })
   })
 })

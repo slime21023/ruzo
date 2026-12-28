@@ -54,6 +54,10 @@
       "types": "./dist/formats/index.d.ts",
       "default": "./dist/formats/index.js"
     },
+    "./web": {
+      "types": "./dist/web/index.d.ts",
+      "default": "./dist/web/index.js"
+    },
     "./serve": {
       "types": "./dist/serve/node.d.ts",
       "bun": "./dist/serve/bun.js",

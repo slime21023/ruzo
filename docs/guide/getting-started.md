@@ -2,6 +2,8 @@
 
 Ruzo needs Node.js 22.18 or later, or Bun 1.4 or later. It is published as ES modules only.
 
+Ruzo is a preview, published under the npm tag `beta`. Every release may contain breaking changes, listed in the [changelog](https://github.com/slime21023/ruzo/blob/main/CHANGELOG.md).
+
 This page builds a small projects API. The complete code is in [`examples/projects`](https://github.com/slime21023/ruzo/tree/main/examples/projects).
 
 ## Set up a project
@@ -9,7 +11,7 @@ This page builds a small projects API. The complete code is in [`examples/projec
 ```sh
 npm init -y
 npm pkg set type=module
-npm install ruzo typebox
+npm install ruzo@beta typebox
 npm install --save-dev typescript @types/node
 ```
 

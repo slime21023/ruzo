@@ -83,10 +83,15 @@ export function watchSources(root: string, { onTouch, onSettled }: SourceListene
 
   const addWatcher = (directory: string, recursive: boolean): void => {
     if (watchers.has(directory)) return
-    const watcher = watch(directory, { recursive }, (_event, name) => { if (name !== null) notice(join(directory, name)) })
-    // Windows reports an error when the directory is deleted. A failed watcher is no loss: check() still finds changes.
-    watcher.on('error', () => closeWatcher(directory))
-    watchers.set(directory, watcher)
+    // Some drives cannot be watched, and Windows reports an error when the directory is deleted. Neither stops
+    // `ruzo dev`, because check() finds the same changes a little later.
+    try {
+      const watcher = watch(directory, { recursive }, (_event, name) => { if (name !== null) notice(join(directory, name)) })
+      watcher.on('error', () => closeWatcher(directory))
+      watchers.set(directory, watcher)
+    } catch {
+      return
+    }
   }
 
   const closeWatcher = (directory: string): void => {

@@ -6,7 +6,7 @@ import type { State, Supervisor } from './supervisor.ts'
 
 /** After this long, a page says that the app is still starting. */
 const PATIENCE_MS = 10_000
-/** How often an open page looks for changes that the system did not report. */
+/** While a response is open, how often to look for changes that the system did not report. */
 const CHECK_MS = 500
 const LOCAL_HOST = /^(?:(?:[\w-]+\.)*localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i
 
@@ -30,8 +30,6 @@ export function createDevServer(supervisor: Supervisor, root: string): Server {
     }
     const changed = supervisor.changed()
     out.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-    const checks = setInterval(supervisor.check, CHECK_MS)
-    out.on('close', () => clearInterval(checks))
     out.write(renderPage(heading, problems ?? [], root))
     await changed
     out.end(RELOAD)
@@ -64,5 +62,18 @@ export function createDevServer(supervisor: Supervisor, root: string): Server {
     else await explain(message, out, state?.problems)
   }
 
-  return createServer((message, out) => void answer(message, out))
+  // An open error page or a slow action ends with a reload, and no new request may come that would notice the change.
+  let openResponses = 0
+  let checks: NodeJS.Timeout | undefined
+  return createServer((message, out) => {
+    openResponses += 1
+    checks ??= setInterval(supervisor.check, CHECK_MS)
+    out.on('close', () => {
+      openResponses -= 1
+      if (openResponses > 0) return
+      clearInterval(checks)
+      checks = undefined
+    })
+    void answer(message, out)
+  })
 }

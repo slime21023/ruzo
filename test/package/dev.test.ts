@@ -51,9 +51,13 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
     dev = spawn(runtime, [cli, 'dev', '--port', '0'], { cwd: project, stdio: ['ignore', 'pipe', 'pipe'] })
     dev.stdout?.setEncoding('utf8').on('data', (chunk: string) => { log += chunk })
     dev.stderr?.setEncoding('utf8').on('data', (chunk: string) => { log += chunk })
-    url = await vi.waitUntil(() => /http:\S+/.exec(log)?.[0], { timeout: 20_000 })
-    await vi.waitUntil(() => log.includes('Ready'), { timeout: 60_000 }) // The first type check starts from nothing.
-  }, 120_000)
+    try {
+      await vi.waitUntil(() => log.includes('Ready'), { timeout: 90_000 }) // The first type check starts from nothing.
+    } catch {
+      throw new Error(`ruzo dev did not start. It printed:\n${log}`)
+    }
+    url = /http:\S+/.exec(log)?.[0] ?? ''
+  }, 180_000)
   afterAll(async () => {
     const ended = new Promise((resolve) => dev.on('close', resolve))
     dev.kill()

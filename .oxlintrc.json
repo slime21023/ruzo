@@ -10,8 +10,8 @@
       {
         "patterns": [
           {
-            "group": ["node:*", "bun", "bun:*", "cloudflare:*"],
-            "message": "Portable code may use only ECMA-262 and ECMA-429 APIs (CONTRIBUTING.md, Standards conformance)."
+            "group": ["node:*", "bun", "bun:*"],
+            "message": "Only src/serve and src/cli may use Node.js or Bun APIs (CONTRIBUTING.md, Module boundaries)."
           }
         ]
       }
@@ -33,19 +33,15 @@
   },
   "overrides": [
     {
-      "files": ["src/contract/**", "src/filters/**"],
+      "files": ["src/core/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
               {
-                "group": ["node:*", "bun", "bun:*", "cloudflare:*"],
-                "message": "Portable code may use only ECMA-262 and ECMA-429 APIs (CONTRIBUTING.md, Standards conformance)."
-              },
-              {
-                "group": ["../routing/*", "../http-method.ts"],
-                "message": "Extensions use routing only through the public API (inspectRoutes, withRouteCheck) so third parties can build the same (docs/reference/extending.md)."
+                "group": ["node:*", "bun", "bun:*", "../**", "typebox", "typebox/*", "zod"],
+                "message": "The core depends on nothing outside src/core (CONTRIBUTING.md, Module boundaries)."
               }
             ]
           }
@@ -53,7 +49,24 @@
       }
     },
     {
-      "files": ["src/node/**", "test/node/**", "bench/**", "*.config.ts"],
+      "files": ["src/serve/**"],
+      "rules": {
+        "no-restricted-globals": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../**"],
+                "message": "Servers only need the shape of fetch, so they work with any web-standard app."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/cli/**", "test/serve/**", "test/cli/**", "test/package/**", "examples/**", "*.config.ts"],
       "rules": {
         "no-restricted-imports": "off",
         "no-restricted-globals": "off"

@@ -1,16 +1,16 @@
 {
   "name": "ruzo",
   "version": "0.1.0",
-  "description": "Ruzo: zero-dependency HTTP router and middleware for WinterTC runtimes",
+  "description": "Ruzo: a Play-style HTTP API framework for Node.js and Bun",
   "license": "MIT",
   "keywords": [
     "http",
+    "api",
+    "framework",
     "router",
-    "middleware",
-    "fetch",
+    "openapi",
+    "typebox",
     "wintertc",
-    "cloudflare-workers",
-    "deno",
     "bun",
     "node",
     "typescript"
@@ -26,52 +26,68 @@
   "files": [
     "dist"
   ],
+  "bin": {
+    "ruzo": "./dist/cli/main.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./filters": {
-      "types": "./dist/filters/index.d.ts",
-      "default": "./dist/filters/index.js"
+    "./typebox": {
+      "types": "./dist/schema/typebox.d.ts",
+      "default": "./dist/schema/typebox.js"
     },
-    "./contract": {
-      "types": "./dist/contract/index.d.ts",
-      "default": "./dist/contract/index.js"
+    "./standard-schema": {
+      "types": "./dist/schema/standard-schema.d.ts",
+      "default": "./dist/schema/standard-schema.js"
     },
-    "./node": {
-      "types": "./dist/node/index.d.ts",
-      "default": "./dist/node/index.js"
+    "./openapi": {
+      "types": "./dist/openapi/index.d.ts",
+      "default": "./dist/openapi/index.js"
+    },
+    "./serve": {
+      "types": "./dist/serve/node.d.ts",
+      "bun": "./dist/serve/bun.js",
+      "node": "./dist/serve/node.js"
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
+  },
+  "peerDependencies": {
+    "typebox": "^1.4.0"
+  },
+  "peerDependenciesMeta": {
+    "typebox": {
+      "optional": true
+    }
   },
   "packageManager": "bun@1.4.0",
   "scripts": {
+    "check": "bun run --parallel lint typecheck test:types test:node test:bun",
     "lint": "oxlint",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p tsconfig.docs.json",
-    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.runtime.json",
     "test:types": "vitest run --project types",
-    "test:node": "vitest run --project portable --project node",
-    "test:bun": "bun --bun vitest run --project portable",
-    "test:workerd": "vitest run --config vitest.workers.config.ts",
-    "test:deno": "deno run -A node_modules/vitest/vitest.mjs run --project portable",
-    "test:all": "bun run test:node && bun run test:bun && bun run test:workerd && bun run test:deno",
+    "test:node": "vitest run --project runtime",
+    "test:bun": "bun --bun vitest run --project runtime",
+    "test:package": "bun run build && vitest run --project package",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "tsc -p tsconfig.build.json",
-    "prepublishOnly": "bun run clean && bun run build",
+    "build": "bun run clean && tsc -p tsconfig.build.json",
+    "prepack": "bun run build",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.4.10",
+    "@types/bun": "1.4.5",
     "@types/node": "26.6.6",
     "fast-check": "4.10.2",
     "oxlint": "1.90.0",
+    "typebox": "1.4.13",
     "typescript": "7.0.2",
     "vitepress": "1.6.4",
-    "vitest": "5.0.5"
+    "vitest": "5.0.5",
+    "zod": "4.6.7"
   }
 }

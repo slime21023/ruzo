@@ -1,40 +1,63 @@
 # Getting started
 
-## Install
+Ruzo needs Node.js 22.18 or later, or Bun 1.4 or later. It is published as ES modules only.
 
 ```sh
-npm install ruzo
+npm install ruzo typebox
 ```
 
-Ruzo runs on Cloudflare Workers, Deno, Bun, and Node.js 22 or later, and is tested with TypeScript 7.
+This page builds a small projects API. The complete code is in [`examples/projects`](https://github.com/slime21023/ruzo/tree/main/examples/projects).
 
-## Your first application
+## 1. List the routes
 
-<<< @/examples/getting-started.ts#app
+<<< @/../examples/projects/routes.ts
 
-`get('/users/:id', handler)` matches `GET /users/42`, and `ctx.params.id` is `'42'`. The parameter name is typed from the pattern.
+`params` gives the types of the path parameters; those you leave out are strings. `query` lists the query parameters, which are always optional. An action receives both together as `params`, so their names must differ.
 
-`toFetch` turns the router into an object with a `fetch(request)` method, which is what every runtime calls.
+## 2. Describe the data
 
-## Run it
+<<< @/../examples/projects/schemas.ts
 
-| Runtime | Command or code |
-| --- | --- |
-| Bun | `bun app.ts` |
-| Deno | `deno serve app.ts` |
-| Cloudflare Workers | `export default app` is already the Worker |
-| Node.js | `createServer(toNodeListener(app)).listen(3000)` |
+## 3. Set up actions
 
-See [Runtimes](/runtimes/) for details.
+`createActions<Services>()` creates the starting points for every action. Import it from the entry point of your [schema library](./schemas).
 
-## Test it
+<<< @/../examples/projects/actions.ts
 
-`app.fetch` is a plain function, so tests need no server:
+## 4. Write a controller
 
-<<< @/examples/getting-started.ts#test
+A controller is an ES module. Each export with the name of a route is its action.
 
-## Next steps
+<<< @/../examples/projects/controllers/projects.ts
 
-- [Routing](/guide/routing): patterns, methods, and groups.
-- [Middleware](/guide/middleware): filters, shared values, and the application environment.
-- [Filters](/filters/): ready-made CORS, authentication, error, logging, and body-limit filters.
+## 5. Put the app together
+
+<<< @/../examples/projects/app.ts
+
+`services` runs once, before the server accepts connections. The filter serves the [OpenAPI document](./openapi) and can be left out.
+
+Keep this file free of side effects, such as starting a server: the CLI imports it.
+
+## 6. Start a server
+
+```ts
+// main.ts
+import { serve } from 'ruzo/serve'
+import app from './app.ts'
+
+const server = await serve(app, { port: 3000 })
+process.once('SIGTERM', () => void server.close())
+```
+
+```sh
+node main.ts   # or: bun main.ts
+```
+
+## Testing
+
+An app is a function from `Request` to `Response`, so tests need no server. The route table builds the URLs:
+
+```ts
+const { method, url } = routes.projects.show({ id: 1 })
+const response = await app.fetch(new Request(`http://test${url}`, { method }))
+```

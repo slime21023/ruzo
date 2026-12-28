@@ -27,7 +27,7 @@ jobs:
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test:types
-      - run: bun run build
+      - run: bun run test:package
       - run: bun run docs:build
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -52,12 +52,6 @@ jobs:
           - runtime: bun
             node: 24
             script: test:bun
-          - runtime: deno
-            node: 24
-            script: test:deno
-          - runtime: workerd
-            node: 24
-            script: test:workerd
     name: Runtime (${{ matrix.runtime }})
     steps:
       - uses: actions/checkout@v7
@@ -67,13 +61,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - uses: denoland/setup-deno@v2
-        if: matrix.runtime == 'deno'
-        with:
-          deno-version: '2.9.6'
       - run: node --version && bun --version
-      - run: deno --version
-        if: matrix.runtime == 'deno'
       - run: bun install --frozen-lockfile
       - run: bun run ${{ matrix.script }}
 

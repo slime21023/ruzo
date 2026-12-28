@@ -1,22 +1,27 @@
 {
   "compilerOptions": {
-    "target": "ES2023",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "rewriteRelativeImportExtensions": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": [],
     "paths": {
       "ruzo": ["./src/index.ts"],
-      "ruzo/filters": ["./src/filters/index.ts"],
-      "ruzo/contract": ["./src/contract/index.ts"]
+      "ruzo/typebox": ["./src/schema/typebox.ts"],
+      "ruzo/standard-schema": ["./src/schema/standard-schema.ts"],
+      "ruzo/openapi": ["./src/openapi/index.ts"],
+      "ruzo/serve": ["./src/serve/node.ts"]
     }
   },
-  "include": ["src", "test/portable", "test/types"],
-  "exclude": ["src/node"]
+  "include": ["src", "test/core", "test/schema", "test/openapi", "test/types"],
+  "exclude": ["src/serve", "src/cli"]
 }

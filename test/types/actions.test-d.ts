@@ -271,9 +271,9 @@ describe('pages', () => {
     // @ts-expect-error plain text could be anything
     Public.returns({ 200: page }).handle(() => Ok('<p>'))
     // @ts-expect-error an object has no text
-    html`${{ a: 1 }}`
+    void html`${{ a: 1 }}`
     // @ts-expect-error a forgotten await
-    html`${Promise.resolve('a')}`
+    void html`${Promise.resolve('a')}`
   })
 
   it('must look at whether a form is right before using it', () => {

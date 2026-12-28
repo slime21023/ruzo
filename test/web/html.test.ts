@@ -29,7 +29,7 @@ describe('html', () => {
     const item = (name: string) => html`<li>${name}</li>`
     const hidden: string | undefined = undefined
 
-    expect(String(html`<ul>${['a', '<b>'].map(item)}</ul>${false && item('x')}${hidden}${null}${0}`)).toBe('<ul><li>a</li><li>&lt;b&gt;</li></ul>0')
+    expect(String(html`<ul>${['a', '<b>'].map(item)}</ul>${hidden && item(hidden)}${hidden}${false}${null}${0}`)).toBe('<ul><li>a</li><li>&lt;b&gt;</li></ul>0')
     expect(String(html`<input name="a" ${html`checked`} ${false}>`)).toBe('<input name="a" checked >')
     expect(String(html`${raw('<hr>')}`)).toBe('<hr>')
   })

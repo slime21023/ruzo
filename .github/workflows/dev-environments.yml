@@ -55,7 +55,8 @@ jobs:
         env:
           RUZO_TEST_DIR: Z:\
 
-  # Linux tools with the project on the Windows drive, where Linux gets no file notifications.
+  # Linux tools with the project on the Windows drive, where Linux gets no file notifications. One reload takes up to
+  # 20 seconds there, so only the tests that depend on noticing changes run.
   wsl:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -80,6 +81,6 @@ jobs:
           cd ~/ruzo
           bun install --frozen-lockfile
           bun run build
-          RUZO_TEST_DIR=/mnt/c/projects ${{ env.TEST }}
+          RUZO_TEST_DIR=/mnt/c/projects ${{ env.TEST }} --testNamePattern 'every save|renamed action|cut off|new directories' --testTimeout 200000
           '@ -replace "`r", '')
           wsl --distribution Ubuntu-24.04 --user root -- bash -e ./dev-wsl.sh

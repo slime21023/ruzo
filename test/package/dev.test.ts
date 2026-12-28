@@ -18,8 +18,22 @@ async function request(url: string, headers: Record<string, string> = {}) {
   let body = ''
   answer.setEncoding('utf8').on('data', (chunk: string) => { body += chunk })
   const ended = new Promise<void>((resolve) => answer.on('close', resolve))
-  return { status: answer.statusCode, ended, text: () => body, close: () => answer.destroy() }
+  return { status: answer.statusCode, type: answer.headers['content-type'], ended, text: () => body, close: () => answer.destroy() }
 }
+type Answer = Awaited<ReturnType<typeof request>>
+/** Asks again while the app is still starting, which takes over ten seconds on a slow drive. */
+async function settled(url: string, headers?: Record<string, string>): Promise<Answer> {
+  const answer = await request(url, headers)
+  if (answer.status !== 503) return answer
+  answer.close()
+  return settled(url, headers)
+}
+async function readJson(url: string) {
+  const answer = await settled(url)
+  await answer.ended
+  return { status: answer.status, type: answer.type, body: JSON.parse(answer.text()) }
+}
+const SLOW = { timeout: 50_000 }
 const asBrowser = { accept: 'text/html,*/*;q=0.8' }
 
 describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
@@ -66,8 +80,8 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
   })
   beforeEach(async () => {
     for (const [file, text] of originals) write(file, text)
-    expect((await request(`${url}/projects`)).status).toBe(200)
-  }, 30_000)
+    expect((await settled(`${url}/projects`)).status).toBe(200)
+  }, 60_000)
 
   it('names the app, the runtime and the start-up file it skips', () => {
     expect(log).toContain('app.ts on http://localhost:')
@@ -78,13 +92,13 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
   it.each([['in place', write], ['by replacing the file', replace]] as const)('answers with the new code after every save %s', async (_, save) => {
     for (const name of ['first', 'second', 'third']) {
       edit(CONTROLLER, '=> Ok([...services.projects.list(params.page ?? 1)])', `=> Ok(services.projects.list(1).map((project) => ({ ...project, name: '${name}' })))`, save)
-      expect(await (await fetch(`${url}/projects`)).json()).toMatchObject([{ name }])
+      expect((await readJson(`${url}/projects`)).body).toMatchObject([{ name }])
     }
   })
 
   it('shows a renamed action and reloads the page once it is fixed', async () => {
     edit(CONTROLLER, 'export const show', 'export const shwo')
-    const page = await request(`${url}/projects`, asBrowser)
+    const page = await settled(`${url}/projects`, asBrowser)
 
     expect(page.status).toBe(500)
     await expect.poll(page.text).toContain('projects.show has no action for GET /projects/:id\nprojects.shwo is an action without a route')
@@ -97,15 +111,15 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
 
   it('refuses to run an app with a type error, and tells API clients where it is', async () => {
     edit(CONTROLLER, 'services.projects.find(params.id)', 'services.projects.find(params.nope)')
-    const response = await fetch(`${url}/projects`)
+    const { status, type, body } = await readJson(`${url}/projects`)
 
-    expect([response.status, response.headers.get('content-type')]).toEqual([500, 'application/problem+json'])
-    expect(await response.json()).toMatchObject({ status: 500, errors: [{ file: CONTROLLER, line: 19, message: expect.stringContaining('nope') }] })
+    expect([status, type]).toEqual([500, 'application/problem+json'])
+    expect(body).toMatchObject({ status: 500, errors: [{ file: CONTROLLER, line: 19, message: expect.stringContaining('nope') }] })
   })
 
   it('shows a syntax error', async () => {
     edit(CONTROLLER, 'export const list =', 'export const list = =')
-    const page = await request(`${url}/projects`, asBrowser)
+    const page = await settled(`${url}/projects`, asBrowser)
 
     await expect.poll(page.text).toContain(`${CONTROLLER}:8:`)
     page.close()
@@ -114,7 +128,7 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
   it('shows why the services failed, with the cause', async () => {
     edit('services.ts', 'const rows', `if (Date.now()) throw new Error('no database', { cause: new Error('refused') })\n  const rows`)
 
-    const { errors } = await (await fetch(`${url}/projects`)).json()
+    const { body: { errors } } = await readJson(`${url}/projects`)
     expect(errors[0].message).toMatch(/did not start: Error: no database[^]*Caused by: Error: refused/)
     expect(errors[0].message).toContain('services.ts:')
     expect(errors[0].message).not.toContain('node_modules')
@@ -123,15 +137,15 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
   it('shows that the app stopped later on', async () => {
     edit('services.ts', 'const rows', `setTimeout(() => { throw new Error('late crash') }, 100)\n  const rows`)
 
-    await expect.poll(async () => (await fetch(`${url}/projects`)).json(), { timeout: 10_000 })
+    await expect.poll(async () => (await readJson(`${url}/projects`)).body, SLOW)
       .toMatchObject({ errors: [{ message: expect.stringContaining('The app stopped: Error: late crash') }] })
   })
 
   it('answers a GET that a reload cut off with the new code', async () => {
     edit(CONTROLLER, '.handle(({ params, services }) => Ok([...services.projects.list(params.page ?? 1)]))',
       `.handle(async ({ services }) => {\n    console.log('waiting')\n    await new Promise((resolve) => setTimeout(resolve, 60_000))\n    return Ok([...services.projects.list(1)])\n  })`)
-    const response = fetch(`${url}/projects`)
-    await expect.poll(() => log, { timeout: 10_000 }).toContain('waiting')
+    const response = settled(`${url}/projects`)
+    await expect.poll(() => log, SLOW).toContain('waiting')
     write(CONTROLLER, read(CONTROLLER))
 
     expect((await response).status).toBe(200)
@@ -143,7 +157,7 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
     write('node_modules/ruzo/extra.js', '')
     await new Promise((resolve) => setTimeout(resolve, 300))
 
-    expect((await fetch(`${url}/projects`)).status).toBe(200)
+    expect((await settled(`${url}/projects`)).status).toBe(200)
     expect(reloads()).toBe(before)
   })
 
@@ -151,15 +165,15 @@ describe.each(['node', 'bun'])('ruzo dev on %s', (runtime) => {
     mkdirSync(join(project, 'lib/deep'), { recursive: true })
     onTestFinished(() => rmSync(join(project, 'lib'), { recursive: true, force: true }))
     write('lib/deep/broken.ts', 'export const count: number = "one"\n')
-    await expect.poll(async () => (await fetch(`${url}/projects`)).status, { timeout: 10_000 }).toBe(500)
+    await expect.poll(async () => (await settled(`${url}/projects`)).status, SLOW).toBe(500)
 
     rmSync(join(project, 'lib'), { recursive: true })
-    expect((await fetch(`${url}/projects`)).status).toBe(200)
+    expect((await settled(`${url}/projects`)).status).toBe(200)
   })
 
   it('shows source code only under a local name', async () => {
     edit(CONTROLLER, 'export const show', 'export const shwo')
-    const page = await request(`${url}/projects`, { ...asBrowser, host: 'attacker.example' })
+    const page = await settled(`${url}/projects`, { ...asBrowser, host: 'attacker.example' })
     await page.ended
 
     expect([page.status, page.text()]).toEqual([500, ''])

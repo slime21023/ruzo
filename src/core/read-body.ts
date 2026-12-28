@@ -19,11 +19,17 @@ function limitBody(request: Request, maxBytes: number): { request: Request; isEx
   return { request: new Request(request, init), isExceeded: () => size > maxBytes }
 }
 
+export interface ReadBody {
+  readonly body: unknown
+  /** Asked again later, because a reader may hand over a stream that the handler consumes. */
+  readonly isExceeded: () => boolean
+}
+
 export async function readBody(
   reader: BodyReader<unknown>,
   request: Request,
   maxBytes: number,
-): Promise<{ readonly body: unknown } | Refusal> {
+): Promise<ReadBody | Refusal> {
   const { contentType } = reader.describe()
   if (!matchesMedia(request.headers.get('content-type'), contentType)) {
     return new Refusal(415, [{ message: `Expected the content type ${contentType}` }])
@@ -40,7 +46,7 @@ export async function readBody(
   }
   // A reader may have turned the failed read into an issue of its own.
   if (limited.isExceeded()) return new Refusal(413)
-  return checked.issues ? new Refusal(422, checked.issues) : { body: checked.value }
+  return checked.issues ? new Refusal(422, checked.issues) : { body: checked.value, isExceeded: limited.isExceeded }
 }
 
 /** Refuses NaN in particular, which `Number()` returns for a missing setting and which no size exceeds. */

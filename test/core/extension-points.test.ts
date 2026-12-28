@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Created, GET, Ok, POST, createApp, json } from 'ruzo'
-import type { BodyReader, ReplyWriter } from 'ruzo'
+import type { AppOptions, BodyReader, ReplyWriter, Routes } from 'ruzo'
 import { openapi } from 'ruzo/openapi'
 import { createActions } from 'ruzo/standard-schema'
 
@@ -63,6 +63,129 @@ describe('a custom ReplyWriter', () => {
     expect(await read()).toBe('1\n')
     resolve()
     expect(await read()).toBe('2\n')
+  })
+})
+
+/** A server with one action that answers with the given stream. */
+function streaming(source: UnderlyingDefaultSource<Uint8Array>, onError = vi.fn<NonNullable<AppOptions<Routes, {}>['onError']>>()) {
+  const app = createApp({
+    routes: { a: { report: GET('/report') } },
+    controllers: { a: { report: Public.returns({ 200: stream('text/csv') }).handle(() => Ok(new ReadableStream(source))) } },
+    services: () => ({}),
+    onError,
+  })
+  return { app, onError }
+}
+
+describe('a streamed answer', () => {
+  it('reports a failure after the start together with its action, and breaks off', async () => {
+    const failure = new Error('database gone')
+    let pulls = 0
+    const { app, onError } = streaming({
+      pull(controller) {
+        if (pulls++ === 0) controller.enqueue(encoder.encode('1\n'))
+        else throw failure
+      },
+    })
+    const response = await app.fetch(new Request('http://test/report'))
+
+    expect(response.status).toBe(200)
+    await expect(response.text()).rejects.toThrow('database gone')
+    expect(onError).toHaveBeenCalledExactlyOnceWith(failure, expect.objectContaining({ target: expect.objectContaining({ name: 'a.report' }) }))
+  })
+
+  it('stops its source without an error when the client leaves', async () => {
+    const cancel = vi.fn<() => void>()
+    const { app, onError } = streaming({ start: (controller) => controller.enqueue(encoder.encode('1\n')), cancel })
+    const reader = (await app.fetch(new Request('http://test/report'))).body!.getReader()
+    await reader.read()
+    const waiting = reader.read()
+    await reader.cancel()
+    await waiting
+
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(onError).not.toHaveBeenCalled()
+  })
+
+  it('stops its source for HEAD', async () => {
+    const cancel = vi.fn<() => void>()
+    const { app } = streaming({ cancel })
+    const response = await app.fetch(new Request('http://test/report', { method: 'HEAD' }))
+
+    expect(response.body).toBeNull()
+    expect(cancel).toHaveBeenCalledOnce()
+  })
+})
+
+describe('a body read as a stream by the handler', () => {
+  const raw: BodyReader<ReadableStream<Uint8Array>> = {
+    describe: () => ({ contentType: 'application/octet-stream', schema: { type: 'string', format: 'binary' } }),
+    read: async ({ body }) => body ? { value: body } : { issues: [{ message: 'Expected content' }] },
+  }
+  const onError = vi.fn<() => void>()
+  const app = createApp({
+    routes: { a: { save: POST('/save') } },
+    controllers: {
+      a: {
+        save: Public.body(raw, { maxBytes: 10 }).returns({ 201: json }).handle(async ({ body }) => {
+          try {
+            return Created((await new Response(body).text()).length)
+          } catch (error) {
+            throw new Error('Could not save', { cause: error }) // As a storage library would.
+          }
+        }),
+      },
+    },
+    services: () => ({}),
+    onError,
+  })
+  const save = (chunks: readonly string[]) => {
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk))
+        controller.close()
+      },
+    })
+    const init: RequestInit & { duplex: 'half' } = { method: 'POST', body, duplex: 'half', headers: { 'content-type': 'application/octet-stream' } }
+    return app.fetch(new Request('http://test/save', init))
+  }
+
+  it('reaches the handler up to the limit', async () => {
+    const response = await save(['12345', '67890'])
+    expect([response.status, await response.json()]).toEqual([201, 10])
+  })
+
+  it('answers 413 when it exceeds the limit while the handler reads it', async () => {
+    expect((await save(['12345', '67890', '1'])).status).toBe(413)
+    expect(onError).not.toHaveBeenCalled()
+  })
+})
+
+describe('the limit of a body format', () => {
+  const text = (maxBytes?: number): BodyReader<string> => ({
+    describe: () => ({ contentType: 'text/plain', schema: { type: 'string' } }),
+    read: async (request) => ({ value: await request.text() }),
+    ...(maxBytes === undefined ? {} : { maxBytes }),
+  })
+  const statusOf = async (format: BodyReader<string>, options?: { maxBytes: number }) => {
+    const app = createApp({
+      routes: { a: { save: POST('/save') } },
+      controllers: { a: { save: Public.body(format, options).returns({ 200: json }).handle(({ body }) => Ok(body)) } },
+      services: () => ({}),
+      maxBodyBytes: 10,
+    })
+    return (await app.fetch(new Request('http://test/save', { method: 'POST', body: 'x'.repeat(20), headers: { 'content-type': 'text/plain' } }))).status
+  }
+
+  it('comes after the limit of the action and before the one of the app', async () => {
+    expect(await statusOf(text())).toBe(413)
+    expect(await statusOf(text(20))).toBe(200)
+    expect(await statusOf(text(20), { maxBytes: 19 })).toBe(413)
+    expect(await statusOf(text(19), { maxBytes: 20 })).toBe(200)
+  })
+
+  it('must be a number', () => {
+    expect(() => Public.body(text(Number.NaN))).toThrow('maxBytes of the body format must be a number of bytes')
   })
 })
 

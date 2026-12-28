@@ -20,6 +20,8 @@ export interface BodyReader<out T> {
   /** Requests with another content type are answered with 415. The type may be a range such as `image/*`. */
   describe(): Media
   read(request: Request): Promise<Checked<T>>
+  /** The limit this format needs. It applies when the action sets none, and comes before the one of the app. */
+  readonly maxBytes?: number
 }
 
 /** Extension point: turns a value into a response body. JSON and "no content" are the built-in writers. */

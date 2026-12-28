@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node", "bun"]
   },
-  "include": ["src/serve", "src/cli", "test/serve", "test/cli", "test/package", "examples", "*.config.ts"],
+  "include": ["src/serve", "src/static", "src/cli", "test/serve", "test/static", "test/cli", "test/package", "examples", "*.config.ts"],
   "exclude": []
 }

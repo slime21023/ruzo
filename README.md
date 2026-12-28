@@ -49,7 +49,7 @@ const app = createApp({
 await serve(app, { port: 3000 })
 ```
 
-A missing action, a parameter of the wrong type or an undeclared answer does not compile. [`examples/projects`](examples/projects) is a complete application with authentication, policies and OpenAPI.
+A missing action, a parameter of the wrong type or an undeclared answer does not compile. [`examples/projects`](examples/projects) is a complete API with authentication, policies and OpenAPI. [`examples/notes`](examples/notes) serves pages with forms and sign-in.
 
 ## Entry points
 
@@ -61,6 +61,7 @@ A missing action, a parameter of the wrong type or an undeclared answer does not
 | `ruzo/openapi` | Creating and serving an OpenAPI document |
 | `ruzo/formats` | Forms, file uploads and raw streams |
 | `ruzo/web` | HTML pages, redirects, error pages and cookie sessions |
+| `ruzo/static` | Files such as style sheets, on Node.js and Bun |
 | `ruzo/serve` | Servers for Node.js and Bun |
 
 The `ruzo` command writes the OpenAPI document (`ruzo openapi`) and lists routes with their policies (`ruzo routes`).

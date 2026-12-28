@@ -12,6 +12,7 @@ Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of t
 - `ruzo/filters` with `cors`, `requestId`, `accessLog` and `securityHeaders`.
 - Named policies, and `ruzo routes` to list them for every route.
 - `ruzo/typebox` and `ruzo/standard-schema` for schemas, `ruzo/openapi` and the `ruzo openapi` command for documents, and `ruzo/serve` for Node.js and Bun.
+- `staticFiles` in `ruzo/static`.
 - `cookieSession` in `ruzo/web` for signing in, which also refuses requests forged by other sites.
 - `ruzo/web` with `html`, `page`, `SeeOther` and `errorPages` for server-rendered pages, `attempt` to show a form again, and `doc({ hidden: true })` to leave pages out of OpenAPI.
 - `form` with `file`, `files` and `optional` in `ruzo/formats` for HTML forms and uploads.

@@ -14,6 +14,7 @@ const resolve = {
     { find: /^ruzo\/filters$/, replacement: source('filters/index.ts') },
     { find: /^ruzo\/formats$/, replacement: source('formats/index.ts') },
     { find: /^ruzo\/web$/, replacement: source('web/index.ts') },
+    { find: /^ruzo\/static$/, replacement: source('static/index.ts') },
     { find: /^ruzo\/serve$/, replacement: source(serveEntry) },
   ],
 }
@@ -23,7 +24,7 @@ export default defineConfig({
     projects: [
       {
         resolve,
-        test: { name: 'runtime', include: ['test/{core,schema,openapi,filters,formats,web,serve,cli}/**/*.test.ts'] },
+        test: { name: 'runtime', include: ['test/{core,schema,openapi,filters,formats,web,static,serve,cli}/**/*.test.ts'] },
       },
       {
         test: {

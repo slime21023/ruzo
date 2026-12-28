@@ -27,22 +27,24 @@ src/
   filters/     entry `ruzo/filters`
   formats/     entry `ruzo/formats`
   web/         entry `ruzo/web`
+  static/      entry `ruzo/static`
   serve/       entry `ruzo/serve`: node.ts and bun.ts
   cli/         the `ruzo` command
 test/
-  core/ schema/ openapi/ filters/ formats/ web/ serve/ cli/   run on Node.js and Bun
+  core/ schema/ openapi/ filters/ formats/ web/ static/ serve/ cli/   run on Node.js and Bun
   types/       what must and must not compile
   package/     the packed package, installed into a copy of the example
-examples/projects/   a complete app, also used by tests and documentation
+examples/projects/   a complete API, also used by tests and documentation
+examples/notes/      web pages with forms and sign-in, also used by tests
 docs/                VitePress site
 ```
 
 ## Module boundaries
 
 - `core` imports nothing outside `core`.
-- `schema`, `openapi`, `filters`, `formats` and `web` import only `core`. `cli` may import `openapi`.
+- `schema`, `openapi`, `filters`, `formats`, `web` and `static` import only `core`. `cli` may import `openapi`.
 - `serve` imports nothing else; it needs only the shape of `fetch`.
-- Only `serve` and `cli` may use Node.js or Bun APIs.
+- Only `serve`, `static` and `cli` may use Node.js or Bun APIs.
 
 oxlint enforces the imports and globals. `tsconfig.json` checks everything portable without runtime types, and `tsconfig.runtime.json` checks the rest.
 

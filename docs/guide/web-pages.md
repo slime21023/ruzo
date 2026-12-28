@@ -115,6 +115,24 @@ filters: [
 
 A browser is recognized by an `accept` header with `text/html`. Answers that an action declared itself are not replaced.
 
+## Static files
+
+`staticFiles` serves a folder, for example with style sheets and images. It uses the file system and therefore has its own entry point, for Node.js and Bun:
+
+```ts
+import { staticFiles } from 'ruzo/static'
+
+filters: [
+  staticFiles({ at: '/assets', from: new URL('./public/', import.meta.url) }),
+]
+```
+
+Everything in the folder is public, except files whose name starts with a dot. Links that lead out of the folder and lists of a folder are answered with 404. The folder must exist when the app is created.
+
+Browsers keep the files but ask each time whether they changed. If the names contain a hash, let browsers keep them for good with `cacheControl: 'public, max-age=31536000, immutable'`.
+
+Parts of a file cannot be requested, so jumping within a video may not work. For many or large files use a CDN.
+
 ## OpenAPI
 
 Pages do not belong in the API document. Leave them out with `hidden`, once for all pages:
@@ -124,3 +142,7 @@ export const Page = Public.doc({ hidden: true })
 ```
 
 `ruzo routes` still lists them.
+
+## Example
+
+[`examples/notes`](https://github.com/slime21023/ruzo/tree/main/examples/notes) puts all of this together.

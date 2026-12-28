@@ -22,9 +22,10 @@
       "ruzo/filters": ["./src/filters/index.ts"],
       "ruzo/formats": ["./src/formats/index.ts"],
       "ruzo/web": ["./src/web/index.ts"],
+      "ruzo/static": ["./src/static/index.ts"],
       "ruzo/serve": ["./src/serve/node.ts"]
     }
   },
   "include": ["src", "test/core", "test/schema", "test/openapi", "test/filters", "test/formats", "test/web", "test/types"],
-  "exclude": ["src/serve", "src/cli"]
+  "exclude": ["src/serve", "src/static", "src/cli"]
 }

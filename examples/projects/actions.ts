@@ -13,7 +13,7 @@ export const Public = start.Public
 /** For demonstration only: the bearer token is taken as the user's name. */
 export const Authenticated = start.authenticated({
   name: 'user',
-  verify(request): User | undefined {
+  verify({ request }): User | undefined {
     const name = /^Bearer (\w+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
     return name === undefined ? undefined : { name }
   },

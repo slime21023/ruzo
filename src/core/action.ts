@@ -188,7 +188,7 @@ export interface AuthenticatedOptions<S, U extends {}> {
   /** Names this way of signing in, in `ruzo routes` and as the OpenAPI security scheme. */
   readonly name: string
   /** Returns the user, or undefined to answer 401. */
-  readonly verify: (request: Request, services: S) => U | undefined | Promise<U | undefined>
+  readonly verify: (context: Pick<BaseContext<S>, 'request' | 'services'>) => U | undefined | Promise<U | undefined>
 }
 
 /** The starting points of every action, bound to the services the application provides. */
@@ -211,7 +211,7 @@ export const actionsFor = <K extends SchemaKit>(kit: Kit<K>) => <S>(): Actions<K
     authenticated<U extends {}>({ name, verify }: AuthenticatedOptions<S, U>) {
       if (name === 'public') throw new TypeError('"public" is reserved for actions without authentication')
       const authenticate = async ({ request, services }: ActionInput<S>) => {
-        const user = await verify(request, services)
+        const user = await verify({ request, services })
         return user === undefined || user === null ? new Refusal(401) : { user }
       }
       return start(name, [authenticate]) as SignedInSteps<K, S, U>

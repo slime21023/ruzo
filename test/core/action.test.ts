@@ -9,7 +9,7 @@ interface Services { readonly names: readonly string[] }
 const { Public, authenticated } = createActions<Services>()
 const User = authenticated({
   name: 'user',
-  verify(request) {
+  verify({ request }) {
     const name = request.headers.get('authorization')?.slice('Bearer '.length)
     return name === undefined ? undefined : { name }
   },

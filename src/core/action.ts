@@ -11,11 +11,13 @@ import type { Kit, SchemaKit, SchemaType } from './schema-kit.ts'
 
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024
 
-/** Words for people. They appear in OpenAPI and never affect behaviour. */
+/** For people who read the OpenAPI document. Never affects behaviour. */
 export interface Doc {
   readonly summary?: string
   readonly description?: string
   readonly deprecated?: boolean
+  /** Leaves the action out of the document, for example because it answers with a page. */
+  readonly hidden?: boolean
 }
 
 export interface ActionInput<S> {

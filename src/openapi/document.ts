@@ -71,10 +71,11 @@ function describeOperation(operation: Operation, components: Components): object
     ...Object.entries(route.query).map(([param, { jsonSchema }]) => ({ name: param, in: 'query', schema: jsonSchema })),
   ]
   const body = action.body?.describe()
+  const { hidden: _hidden, ...doc } = action.doc
   return {
     operationId: name,
     tags: [controller],
-    ...action.doc,
+    ...doc,
     ...(action.access === 'public' ? {} : { security: [{ [action.access]: [] }] }),
     ...(parameters.length > 0 ? { parameters } : {}),
     ...(body ? { requestBody: { required: true, content: { [body.contentType]: { schema: components.lift(body.schema) } } } } : {}),
@@ -90,6 +91,7 @@ export async function openapi({ app, info, servers, security = {} }: OpenApiConf
 
   for (const operation of await app.operations()) {
     const { name, route, action } = operation
+    if (action.doc.hidden) continue
     if (action.access !== 'public') {
       const scheme = security[action.access]
       if (!scheme) throw new TypeError(`${name} uses "${action.access}", but security.${action.access} is not configured`)

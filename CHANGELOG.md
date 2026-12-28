@@ -11,6 +11,7 @@ Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of t
 - A central route table with typed parameters, controllers as ES modules, and actions that declare access, body and answers.
 - Named policies, and `ruzo routes` to list them for every route.
 - `ruzo/typebox` and `ruzo/standard-schema` for schemas, `ruzo/openapi` and the `ruzo openapi` command for documents, and `ruzo/serve` for Node.js and Bun.
+- `ruzo/web` with `html`, `page`, `SeeOther` and `errorPages` for server-rendered pages, `attempt` to show a form again, and `doc({ hidden: true })` to leave pages out of OpenAPI.
 - `form` with `file`, `files` and `optional` in `ruzo/formats` for HTML forms and uploads.
 - `stream` in `ruzo/formats` for raw bodies and answers, and `events` in the schema entry points for server-sent events.
 - Extension points for filters, body formats and reply formats, including streamed bodies and answers.

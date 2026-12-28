@@ -1,10 +1,10 @@
 # Ruzo
 
-Ruzo is a Play-style HTTP API framework for TypeScript, published as `ruzo`. Its goal is to make HTTP API services easy to write, review and maintain.
+Ruzo is a Play-style framework for HTTP APIs and server-rendered pages in TypeScript, published as `ruzo`. Its goal is to make such services easy to write, review and maintain.
 
 ## Core goals
 
-- Focus on HTTP API services. Ruzo offers no browser client and no page rendering.
+- Focus on the server: HTTP APIs first, and pages rendered from the same routes and actions. Ruzo offers no browser client, template engine or bundler.
 - Support Node.js and Bun. The core uses only WinterTC (ECMA-429) web APIs, so other conforming runtimes can call it; Workers and Deno are not supported directly.
 - Let the compiler catch mismatches between routes, controllers, services and answers.
 - Make it easy to see every URL, and who may call it.

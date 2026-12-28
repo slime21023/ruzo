@@ -21,5 +21,9 @@ export interface Kit<K extends SchemaKit> {
   reply(schema: any): JsonCodec
 }
 
+export function assertAccepted(kit: Kit<any>, schema: unknown): void {
+  if (!kit.accepts(schema)) throw new TypeError('The schema does not belong to the schema library these actions use')
+}
+
 export type SchemaType<K extends SchemaKit, TSchema, TMember extends 'bodyValue' | 'replyValue'> =
   (K & { readonly schema: TSchema })[TMember]

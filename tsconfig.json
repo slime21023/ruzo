@@ -19,9 +19,10 @@
       "ruzo/typebox": ["./src/schema/typebox.ts"],
       "ruzo/standard-schema": ["./src/schema/standard-schema.ts"],
       "ruzo/openapi": ["./src/openapi/index.ts"],
+      "ruzo/formats": ["./src/formats/index.ts"],
       "ruzo/serve": ["./src/serve/node.ts"]
     }
   },
-  "include": ["src", "test/core", "test/schema", "test/openapi", "test/types"],
+  "include": ["src", "test/core", "test/schema", "test/openapi", "test/formats", "test/types"],
   "exclude": ["src/serve", "src/cli"]
 }

@@ -11,6 +11,7 @@ const resolve = {
     { find: /^ruzo\/typebox$/, replacement: source('schema/typebox.ts') },
     { find: /^ruzo\/standard-schema$/, replacement: source('schema/standard-schema.ts') },
     { find: /^ruzo\/openapi$/, replacement: source('openapi/index.ts') },
+    { find: /^ruzo\/formats$/, replacement: source('formats/index.ts') },
     { find: /^ruzo\/serve$/, replacement: source(serveEntry) },
   ],
 }
@@ -20,7 +21,7 @@ export default defineConfig({
     projects: [
       {
         resolve,
-        test: { name: 'runtime', include: ['test/{core,schema,openapi,serve,cli}/**/*.test.ts'] },
+        test: { name: 'runtime', include: ['test/{core,schema,openapi,formats,serve,cli}/**/*.test.ts'] },
       },
       {
         test: {

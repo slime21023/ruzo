@@ -11,6 +11,7 @@ export async function serve(app: Fetchable, { port = 3000, hostname }: ServeOpti
     port,
     ...(hostname === undefined ? {} : { hostname }),
     idleTimeout: IDLE_TIMEOUT_SECONDS,
+    maxRequestBodySize: Number.MAX_SAFE_INTEGER, // The action limits its body, as on Node.js.
     fetch: (request) => app.fetch(request),
   })
   return { url: server.url.origin, close: () => server.stop() }

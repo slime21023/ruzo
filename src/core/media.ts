@@ -5,6 +5,11 @@ export interface Issue {
   readonly message: string
   readonly path?: readonly string[]
 }
+
+/** For errors that developers read. */
+export const describeIssues = (issues: readonly Issue[]): string =>
+  issues.map(({ path = [], message }) => `/${path.join('/')}: ${message}`).join('; ')
+
 export type Checked<T> =
   | { readonly value: T; readonly issues?: undefined }
   | { readonly issues: readonly Issue[] }
@@ -12,6 +17,7 @@ export type Checked<T> =
 /** What a body looks like on the network. Used for content types and OpenAPI. */
 export interface Media {
   readonly contentType: string
+  /** Read only for OpenAPI, so an expensive one can be a getter. */
   readonly schema: object
 }
 
@@ -37,10 +43,14 @@ export interface JsonCodec {
   jsonSchema(): object
 }
 
-const JSON_TYPE = 'application/json'
+/** Creates the schema only for OpenAPI. Requests need just the content type, and not every library has JSON Schema. */
+const jsonMedia = (codec: JsonCodec): Media => ({
+  contentType: 'application/json',
+  get schema() { return codec.jsonSchema() },
+})
 
 export const jsonReader = (codec: JsonCodec): BodyReader<unknown> => ({
-  describe: () => ({ contentType: JSON_TYPE, schema: codec.jsonSchema() }),
+  describe: () => jsonMedia(codec),
   async read(request) {
     const text = await request.text()
     let value: unknown
@@ -60,7 +70,7 @@ function stringify(value: unknown): Checked<string> {
 }
 
 export const jsonWriter = (codec: JsonCodec): ReplyWriter<unknown> => ({
-  describe: () => ({ contentType: JSON_TYPE, schema: codec.jsonSchema() }),
+  describe: () => jsonMedia(codec),
   async write(value) {
     const checked = await codec.run(value)
     return checked.issues ? checked : stringify(checked.value)
@@ -77,7 +87,7 @@ function findLostValues(value: unknown, path: readonly string[] = []): Issue[] {
 
 /** Declares some JSON without saying which. Nothing is removed, so every field is sent. */
 export const json: ReplyWriter<unknown> = {
-  describe: () => ({ contentType: JSON_TYPE, schema: {} }),
+  describe: () => ({ contentType: 'application/json', schema: {} }),
   write(value) {
     const written = stringify(value) // First, because it refuses the cycles that the search would follow forever.
     const issues = findLostValues(value)

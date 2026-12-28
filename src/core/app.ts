@@ -3,6 +3,7 @@ import type { Action } from './action.ts'
 import { describeValue } from './describe-value.ts'
 import { applyFilters } from './filter.ts'
 import type { Filter, FilterTarget } from './filter.ts'
+import { describeIssues } from './media.ts'
 import type { ReplyWriter } from './media.ts'
 import { problem } from './problem.ts'
 import { assertByteLimit } from './read-body.ts'
@@ -93,8 +94,7 @@ async function toResponse(
   if (!writer) throw new TypeError(`${operation} returned the undeclared status ${result.status}`)
   const written = await writer.write(result.body)
   if (written.issues) {
-    const reasons = written.issues.map(({ path = [], message }) => `/${path.join('/')}: ${message}`).join('; ')
-    throw new TypeError(`${operation} returned a ${result.status} body that does not fit its declaration (${reasons})`)
+    throw new TypeError(`${operation} returned a ${result.status} body that does not fit its declaration (${describeIssues(written.issues)})`)
   }
 
   const headers = new Headers()

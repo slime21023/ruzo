@@ -52,7 +52,7 @@ A reader may also hand over `request.body` as a stream. If it exceeds the limit 
 
 ## Reply writers
 
-A `ReplyWriter` turns a value into a response body. This one streams:
+A `ReplyWriter` turns a value into a response body. For raw streams use the built-in [`stream`](./streaming); a writer of your own looks like this:
 
 ```ts
 import type { ReplyWriter } from 'ruzo'

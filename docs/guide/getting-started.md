@@ -38,7 +38,15 @@ A controller is an ES module. Each export with the name of a route is its action
 
 Keep this file free of side effects, such as starting a server: the CLI imports it.
 
-## 6. Start a server
+## 6. Run it
+
+```sh
+npx ruzo dev
+```
+
+This serves the app on `http://localhost:3000`, loads it again after every change and shows errors in the browser. See [Development](./development).
+
+## 7. Start a server in production
 
 ```ts
 // main.ts

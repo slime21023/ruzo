@@ -1,34 +1,18 @@
 import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { installExample, root } from './install-example.ts'
 
-// Installs the packed package next to a copy of the example, as a user would. Needs `bun run build` first.
-const root = resolve(import.meta.dirname, '../..')
 let project: string
 
 const run = (command: string, ...args: string[]): string =>
   execFileSync(command, args, { cwd: project, encoding: 'utf8', stdio: 'pipe' })
 const cli = 'node_modules/ruzo/dist/cli/main.js'
 
-beforeAll(async () => {
-  project = await mkdtemp(join(tmpdir(), 'ruzo-package-'))
-  await cp(join(root, 'examples/projects'), project, { recursive: true })
-  await mkdir(join(project, 'node_modules/@types'), { recursive: true })
-  const packed = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', project], { cwd: root, encoding: 'utf8' }).trim()
-  run('tar', '-xzf', packed)
-  run('mv', 'package', 'node_modules/ruzo')
-  for (const name of ['typebox', '@types/node', 'undici-types']) {
-    await symlink(join(root, 'node_modules', name), join(project, 'node_modules', name))
-  }
-  await writeFile(join(project, 'package.json'), '{ "type": "module" }')
-  await writeFile(join(project, 'tsconfig.json'), JSON.stringify({
-    compilerOptions: { module: 'NodeNext', strict: true, noEmit: true, allowImportingTsExtensions: true, resolveJsonModule: true, types: ['node'] },
-  }))
-})
+beforeAll(() => { project = installExample() })
 afterAll(() => rm(project, { recursive: true, force: true }))
 
 async function startServer(runtime: string): Promise<{ process: ChildProcess; url: string }> {

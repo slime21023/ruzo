@@ -128,25 +128,32 @@ export function createApp<TRoutes extends Routes, S>(options: AppOptions<TRoutes
     return module
   }
 
-  const loadAction = async ({ controller, action, name }: Entry): Promise<Action<any, any>> => {
-    const found: unknown = Reflect.get(await loadController(controller), action)
-    if (!isAction(found)) throw new TypeError(`${name} has no action`)
+  const describeMissing = ({ name, route }: Entry): string => `${name} has no action for ${route.method} ${route.pattern}`
+
+  const loadAction = async (entry: Entry): Promise<Action<any, any>> => {
+    const found: unknown = Reflect.get(await loadController(entry.controller), entry.action)
+    if (!isAction(found)) throw new TypeError(describeMissing(entry))
     return found
   }
 
   const operations = async (): Promise<readonly Operation[]> => {
-    const listed = await Promise.all(table.entries.map(async (entry) => ({
-      name: entry.name,
-      controller: entry.controller,
-      route: entry.route,
-      action: await loadAction(entry),
-    })))
+    const modules = new Map(await Promise.all(
+      Object.keys(options.routes).map(async (name) => [name, await loadController(name)] as const),
+    ))
+    const listed: Operation[] = []
+    const mistakes: string[] = [] // All of them, because a renamed action is both missing and without a route.
+    for (const entry of table.entries) {
+      const action: unknown = Reflect.get(modules.get(entry.controller) ?? {}, entry.action)
+      if (isAction(action)) listed.push({ name: entry.name, controller: entry.controller, route: entry.route, action })
+      else mistakes.push(describeMissing(entry))
+    }
     const routed = new Set(listed.map(({ action }) => action))
-    for (const controller of Object.keys(options.routes)) {
-      for (const [name, value] of Object.entries(await loadController(controller))) {
-        if (isAction(value) && !routed.has(value)) throw new TypeError(`${controller}.${name} is an action without a route`)
+    for (const [controller, module] of modules) {
+      for (const [name, value] of Object.entries(module)) {
+        if (isAction(value) && !routed.has(value)) mistakes.push(`${controller}.${name} is an action without a route`)
       }
     }
+    if (mistakes.length > 0) throw new TypeError(mistakes.join('\n'))
     return listed
   }
 

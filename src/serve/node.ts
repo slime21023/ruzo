@@ -47,19 +47,19 @@ async function sendResponse(response: Response, message: IncomingMessage, out: S
 }
 
 /** Frees the connection from a body that the app did not read to the end. */
-function releaseBody(message: IncomingMessage): void {
+function releaseBody(message: IncomingMessage, socket: Socket): void {
   if (message.complete) {
     message.resume()
     return
   }
-  const { socket } = message
   setTimeout(() => socket.destroy(), EARLY_ANSWER_GRACE_MS)
 }
 
 async function handle(app: Fetchable, message: IncomingMessage, out: ServerResponse): Promise<void> {
+  const { socket } = message // Kept, because Node.js clears it once the message is destroyed.
   const disconnect = new AbortController()
   out.on('close', () => { if (!out.writableFinished) disconnect.abort() })
-  out.on('finish', () => releaseBody(message))
+  out.on('finish', () => releaseBody(message, socket))
 
   let request: Request
   try {

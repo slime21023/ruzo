@@ -1,10 +1,10 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import Type from 'typebox'
 import { z } from 'zod'
-import { Created, DELETE, Forbidden, GET, NoContent, NotFound, Ok, POST, createApp, empty, int, json, policy } from 'ruzo'
+import { Created, DELETE, Forbidden, GET, NoContent, NotFound, Ok, POST, createApp, empty, int, json, policy, str } from 'ruzo'
 import type { BodyReader, ReplyWriter } from 'ruzo'
 import { createActions as createStandardActions, events as standardEvents } from 'ruzo/standard-schema'
-import { stream } from 'ruzo/formats'
+import { file, files, form, optional, stream } from 'ruzo/formats'
 import { createActions, events } from 'ruzo/typebox'
 
 interface Services { find(id: number): Row | undefined }
@@ -245,5 +245,21 @@ describe('streams', () => {
     Public.returns({ 200: standardEvents(z.number()) }).handle(() => Ok((async function* () { yield { data: 1 } })()))
     // @ts-expect-error a schema of another library
     events(z.number())
+  })
+})
+
+describe('forms', () => {
+  it('type each field, and make optional ones optional', () => {
+    const fields = form({ title: str, count: optional(int), photo: file({ maxBytes: 1 }), cover: optional(file({ maxBytes: 1 })), pages: files({ maxBytes: 1, maxCount: 2 }) })
+    Public.body(fields).returns({ 200: json }).handle(({ body }) => {
+      expectTypeOf(body).toEqualTypeOf<{
+        readonly title: string; readonly count?: number; readonly photo: File; readonly cover?: File; readonly pages: readonly File[]
+      }>()
+      return Ok(1)
+    })
+    // @ts-expect-error a file needs a limit
+    file()
+    // @ts-expect-error a schema is not a field
+    form({ title: Type.String() })
   })
 })

@@ -51,7 +51,8 @@ jobs:
           New-Item -ItemType Directory C:\share | Out-Null
           New-SmbShare -Name share -Path C:\share -FullAccess "$env:COMPUTERNAME\$env:USERNAME" | Out-Null
           New-SmbMapping -LocalPath Z: -RemotePath \\localhost\share
-      - run: ${{ env.TEST }}
+      # Node.js only: Bun 1.4.5 cannot load modules from a network path, neither ruzo nor tsc.
+      - run: ${{ env.TEST }} --testNamePattern "on node"
         env:
           RUZO_TEST_DIR: Z:\
 

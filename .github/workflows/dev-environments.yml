@@ -83,3 +83,24 @@ jobs:
           RUZO_TEST_DIR=/mnt/c/projects ${{ env.TEST }}
           '@ -replace "`r", '')
           wsl --distribution Ubuntu-24.04 --user root -- bash -e ./dev-wsl.sh
+
+  # Temporary measurement.
+  large:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - shell: bash
+        run: |
+          for runtime in node bun; do
+            dir=$(node -e "import('./test/package/install-example.ts').then((m) => console.log(m.installExample()))")
+            node test/package/large.ts "$dir" $runtime 100
+          done

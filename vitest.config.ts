@@ -24,7 +24,7 @@ export default defineConfig({
     projects: [
       {
         resolve,
-        test: { name: 'runtime', include: ['test/{core,schema,openapi,filters,formats,web,static,serve,cli}/**/*.test.ts'] },
+        test: { name: 'runtime', include: ['test/{core,schema,openapi,filters,formats,web,static,serve,cli,docs}/**/*.test.ts'] },
       },
       {
         test: {

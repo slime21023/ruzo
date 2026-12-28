@@ -2,21 +2,7 @@
 
 `ruzo/filters` contains the filters that most services need:
 
-```ts
-import { accessLog, cors, requestId, securityHeaders } from 'ruzo/filters'
-
-export default createApp({
-  routes,
-  controllers,
-  services,
-  filters: [
-    requestId(),
-    accessLog(),
-    securityHeaders(),
-    cors({ origins: ['https://app.example'] }),
-  ],
-})
-```
+<<< @/code/filters/overview.ts#snippet
 
 They run for every request, also without a matching route. The first one is the outermost. To write your own, see [Extending](./extending#filters).
 
@@ -39,9 +25,7 @@ CORS does not protect an API. It only decides which sites may read answers in a 
 
 `requestId` puts a new id into the `x-request-id` header of the request and the answer, and replaces one sent by the client. Actions and `onError` read it from the request:
 
-```ts
-const Traced = Public.load(({ request }) => ({ requestId: request.headers.get('x-request-id') }))
-```
+<<< @/code/filters/request-id.ts#snippet
 
 ## Access log
 
@@ -53,9 +37,7 @@ const Traced = Public.load(({ request }) => ({ requestId: request.headers.get('x
 
 The query is left out because it may contain secrets. `duration` ends when the answer starts, so it does not cover the rest of a stream. Pass `write` to use your own logger:
 
-```ts
-accessLog({ write: (entry) => logger.info(entry) })
-```
+<<< @/code/filters/access-log.ts#snippet
 
 ## Security headers
 
@@ -71,9 +53,7 @@ accessLog({ write: (entry) => logger.info(entry) })
 
 Pass another value, or `false` to leave a header out:
 
-```ts
-securityHeaders({ 'strict-transport-security': false })
-```
+<<< @/code/filters/security-headers.ts#snippet
 
 Browsers remember `strict-transport-security` for two years and then refuse plain HTTP for the host and its subdomains. Leave it out if any of them still needs HTTP.
 

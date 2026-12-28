@@ -48,9 +48,4 @@ Ruzo's own answers are [problem details](https://www.rfc-editor.org/rfc/rfc9457)
 
 Anything thrown becomes a 500 that does not reveal the message. The error itself goes to `onError`, or to `console.error` if you do not set it:
 
-```ts
-createApp({
-  …,
-  onError: (error, { request, target }) => logger.error({ error, action: target?.name }),
-})
-```
+<<< @/code/concepts/on-error.ts#snippet

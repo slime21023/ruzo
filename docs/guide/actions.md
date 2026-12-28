@@ -2,14 +2,7 @@
 
 An action is a chain of steps that ends with its answers and a handler:
 
-```ts
-export const create = Authenticated
-  .authorize(canCreate)
-  .body(NewProject)
-  .returns({ 201: Project })
-  .handle(({ user, body, services }) =>
-    Created(services.projects.add(body.name, user.name)))
-```
+<<< @/code/actions/overview.ts#snippet
 
 Steps run in the order written. Every function you pass receives one object, the context. It starts with `params`, `services` and `request`, and each step can use what the steps before it added.
 
@@ -41,12 +34,7 @@ Put `.body()` after authentication, so that strangers cannot make the server rea
 
 An action states the parameters it needs, and `createApp()` checks that its route provides them:
 
-```ts
-Public
-  .params<{ id: number; page?: number }>()
-  .returns({ 200: Project })
-  .handle(({ params, services }) => …)   // params.id, params.page
-```
+<<< @/code/actions/params.ts#snippet
 
 Path and query parameters arrive together, because an action does not know its URL. Query parameters are optional. A name that the route does not have is a compile error, also when it is optional.
 
@@ -54,10 +42,7 @@ Path and query parameters arrive together, because an action does not know its U
 
 A policy is a named yes/no rule. It does not touch HTTP, so you can test it by calling `isOwner.allows(…)`.
 
-```ts
-export const isOwner = policy('project.owner',
-  ({ user, project }: { user: User; project: Project }) => project.owner === user.name)
-```
+<<< @/code/actions/policy.ts#snippet
 
 It can be used only after the steps that provide its data. Authorizing with `isOwner` before a project was loaded does not compile.
 
@@ -73,11 +58,7 @@ DELETE  /projects/:id  projects.remove  user    project.owner
 
 `returns()` is required. Each status has a schema, `json` for any JSON, or `empty` for no content:
 
-```ts
-.returns({ 200: Project, 404: Message })
-.returns({ 202: json })
-.returns({ 204: empty })
-```
+<<< @/code/actions/returns.ts#snippet
 
 | | Schema | `json` |
 | --- | --- | --- |
@@ -93,10 +74,7 @@ A handler that returns an undeclared status or a body that does not fit is a com
 
 `Ok`, `Created`, `Accepted`, `NoContent`, `BadRequest`, `Forbidden`, `NotFound` and `Conflict` cover common answers. `reply(status, body)` creates any other.
 
-```ts
-Ok(project, { headers: { 'cache-control': 'no-store' } })
-NoContent({ headers: { 'set-cookie': ['a=1', 'b=2'] } })   // one header for each value
-```
+<<< @/code/actions/headers.ts#snippet
 
 Extra headers are not listed in OpenAPI yet.
 

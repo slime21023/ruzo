@@ -2,19 +2,9 @@
 
 An action can answer with a page instead of JSON. Routes, steps and policies stay the same.
 
-```ts
-import { html, page } from 'ruzo/web'
+<<< @/code/web-pages/page.ts#snippet
 
-export const list = SignedIn
-  .returns({ 200: page })
-  .handle(({ services }) => Ok(notesPage(services.notes.all())))
-```
-
-```ts
-const notesPage = (notes: readonly string[]) => html`<!doctype html>
-  <title>Notes</title>
-  <ul>${notes.map((note) => html`<li>${note}</li>`)}</ul>`
-```
+<<< @/code/web-pages/html.ts#snippet
 
 ## HTML
 
@@ -36,19 +26,7 @@ Link to other pages with the route table: `href="${routes.notes.show({ id }).url
 
 By itself, `form` answers wrong fields with a 422 for API clients. Wrap it in `attempt` to show the form again:
 
-```ts
-import { attempt, form } from 'ruzo/formats'
-import { SeeOther, page } from 'ruzo/web'
-
-export const create = SignedIn
-  .body(attempt(form({ text: str, count: int })))
-  .returns({ 303: empty, 422: page })
-  .handle(({ body, services }) => {
-    if (!body.ok) return reply(422, newNotePage(body.texts, body.errors))
-    services.notes.add(body.value)
-    return SeeOther(routes.notes.list())
-  })
-```
+<<< @/code/web-pages/form.ts#snippet
 
 `body.errors` has a message for each wrong field, and `body.texts` what the user typed. `body.value` exists only after you checked `body.ok`.
 
@@ -58,30 +36,13 @@ export const create = SignedIn
 
 `cookieSession` keeps who is signed in in a signed cookie. Create it with the services, so that the CLI does not need the secret:
 
-```ts
-import { cookieSession } from 'ruzo/web'
+<<< @/code/web-pages/session.ts
 
-export const createServices = () => ({
-  session: cookieSession<{ userId: string }>({
-    secret: process.env.SESSION_SECRET ?? '',
-    maxAge: 60 * 60 * 24,
-  }),
-})
-```
-
-```ts
-export const SignedIn = authenticated({
-  name: 'session',
-  verify: ({ request, services }) => services.session.read(request),
-})
-```
+<<< @/code/web-pages/signed-in.ts#snippet
 
 `write` and `clear` give headers for the answer:
 
-```ts
-SeeOther(routes.notes.list(), { headers: await services.session.write(request, { userId }) })
-SeeOther(routes.auth.form(), { headers: services.session.clear() })
-```
+<<< @/code/web-pages/sign-in-and-out.ts#snippet
 
 | Property | Meaning |
 | --- | --- |
@@ -104,14 +65,7 @@ This relies on `GET` never changing anything, so use `POST` also for signing out
 
 Ruzo answers errors such as 404 with JSON. `errorPages` shows them as pages to browsers, while API clients still get JSON:
 
-```ts
-import { SeeOther, errorPages, html } from 'ruzo/web'
-
-filters: [
-  errorPages(({ status }) =>
-    status === 401 ? SeeOther(routes.auth.form()) : html`<h1>Error ${status}</h1>`),
-]
-```
+<<< @/code/web-pages/error-pages.ts#snippet
 
 A browser is recognized by an `accept` header with `text/html`. Answers that an action declared itself are not replaced.
 
@@ -119,13 +73,7 @@ A browser is recognized by an `accept` header with `text/html`. Answers that an 
 
 `staticFiles` serves a folder, for example with style sheets and images. It uses the file system and therefore has its own entry point, for Node.js and Bun:
 
-```ts
-import { staticFiles } from 'ruzo/static'
-
-filters: [
-  staticFiles({ at: '/assets', from: new URL('./public/', import.meta.url) }),
-]
-```
+<<< @/code/web-pages/static-files.ts#snippet
 
 Everything in the folder is public, except files whose name starts with a dot. Links that lead out of the folder and lists of a folder are answered with 404. The folder must exist when the app is created.
 
@@ -137,9 +85,7 @@ Parts of a file cannot be requested, so jumping within a video may not work. For
 
 Pages do not belong in the API document. Leave them out with `hidden`, once for all pages:
 
-```ts
-export const Page = Public.doc({ hidden: true })
-```
+<<< @/code/web-pages/hidden.ts#snippet
 
 `ruzo routes` still lists them.
 

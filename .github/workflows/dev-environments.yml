@@ -67,12 +67,12 @@ jobs:
           wsl --update
           wsl --set-default-version 2
           wsl --install --distribution Ubuntu-24.04 --no-launch
-          ubuntu2404.exe install --root
           wsl --list --verbose
       - name: Test
-        shell: wsl --distribution Ubuntu-24.04 --user root bash -e "$(wslpath '{0}')"
         run: |
+          Set-Content dev-wsl.sh -NoNewline -Value (@'
           uname -r
+          apt-get update -qq && apt-get install -qq -y curl > /dev/null
           curl -fsSL https://nodejs.org/dist/v24.11.1/node-v24.11.1-linux-x64.tar.gz | tar -xz --strip-components=1 -C /usr/local
           npm install --global --silent bun@1.4.5
           cp -r . ~/ruzo
@@ -80,4 +80,6 @@ jobs:
           cd ~/ruzo
           bun install --frozen-lockfile
           bun run build
-          RUZO_TEST_DIR=/mnt/c/projects bunx vitest run --project package test/package/dev.test.ts
+          RUZO_TEST_DIR=/mnt/c/projects ${{ env.TEST }}
+          '@ -replace "`r", '')
+          wsl --distribution Ubuntu-24.04 --user root -- bash -e ./dev-wsl.sh

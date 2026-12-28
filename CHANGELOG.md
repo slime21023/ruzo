@@ -9,6 +9,7 @@ Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of t
 ### Added
 
 - A central route table with typed parameters, controllers as ES modules, and actions that declare access, body and answers.
+- `ruzo/filters` with `cors`, `requestId`, `accessLog` and `securityHeaders`.
 - Named policies, and `ruzo routes` to list them for every route.
 - `ruzo/typebox` and `ruzo/standard-schema` for schemas, `ruzo/openapi` and the `ruzo openapi` command for documents, and `ruzo/serve` for Node.js and Bun.
 - `cookieSession` in `ruzo/web` for signing in, which also refuses requests forged by other sites.
@@ -19,7 +20,7 @@ Ruzo is redesigned from scratch as a Play-style HTTP API framework. Nothing of t
 
 ### Removed
 
-- `ruzo/filters`, `ruzo/contract` and `ruzo/node`, and the benchmarks.
+- The earlier contents of `ruzo/filters`, `ruzo/contract` and `ruzo/node`, and the benchmarks.
 - Direct support for Cloudflare Workers and Deno.
 
 ### Changed

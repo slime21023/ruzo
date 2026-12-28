@@ -11,10 +11,10 @@ const versions: Readonly<Record<string, string | undefined>> = { ...devDependenc
 
 /**
  * Installs the packed package into a copy of the example, as a user would. Needs `bun run build` first.
- * RUZO_TEST_DIR and RUZO_TEST_TYPESCRIPT choose another place, such as a network drive, and another compiler.
+ * RUZO_TEST_TYPESCRIPT chooses another version of the compiler.
  */
 export function installExample(): string {
-  const project = mkdtempSync(join(process.env.RUZO_TEST_DIR || realpathSync(tmpdir()), 'ruzo-package-'))
+  const project = mkdtempSync(join(realpathSync(tmpdir()), 'ruzo-package-'))
   cpSync(join(root, 'examples/projects'), project, { recursive: true })
   writeFileSync(join(project, 'package.json'), '{ "type": "module" }')
   writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({

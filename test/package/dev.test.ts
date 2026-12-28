@@ -21,7 +21,7 @@ async function request(url: string, headers: Record<string, string> = {}) {
   return { status: answer.statusCode, type: answer.headers['content-type'], ended, text: () => body, close: () => answer.destroy() }
 }
 type Answer = Awaited<ReturnType<typeof request>>
-/** Asks again while the app is still starting, which takes over ten seconds on a slow drive. */
+/** Asks again while the app is still starting, which can take over ten seconds on a busy machine. */
 async function settled(url: string, headers?: Record<string, string>): Promise<Answer> {
   const answer = await request(url, headers)
   if (answer.status !== 503) return answer

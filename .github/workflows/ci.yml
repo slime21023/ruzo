@@ -65,9 +65,21 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run ${{ matrix.script }}
 
-  # File notifications, processes and paths differ on Windows.
-  windows:
-    runs-on: windows-latest
+  # File notifications, processes and paths differ between systems. `quality` covers Linux with the pinned TypeScript.
+  dev:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+          - name: macos
+            os: macos-latest
+          - name: linux, typescript 6
+            os: ubuntu-latest
+            typescript: 6.0.3
+    name: ruzo dev (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -79,10 +91,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bunx vitest run --project package test/package/dev.test.ts
+        env:
+          RUZO_TEST_TYPESCRIPT: ${{ matrix.typescript }}
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [quality, runtime, windows]
+    needs: [quality, runtime, dev]
     runs-on: ubuntu-latest
     permissions:
       pages: write

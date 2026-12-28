@@ -1,3 +1,5 @@
+export { cookieSession } from './cookie-session.ts'
+export type { CookieSession, CookieSessionOptions, SetCookie } from './cookie-session.ts'
 export { errorPages } from './error-pages.ts'
 export type { ErrorPage, RenderErrorPage } from './error-pages.ts'
 export { html, page, raw } from './html.ts'

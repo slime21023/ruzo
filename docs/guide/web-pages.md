@@ -54,6 +54,52 @@ export const create = SignedIn
 
 `SeeOther(route)` sends the browser to a page after the form was handled. Reloading that page does not send the form again. See [Forms and uploads](./forms) for the fields.
 
+## Signing in
+
+`cookieSession` keeps who is signed in in a signed cookie. Create it with the services, so that the CLI does not need the secret:
+
+```ts
+import { cookieSession } from 'ruzo/web'
+
+export const createServices = () => ({
+  session: cookieSession<{ userId: string }>({
+    secret: process.env.SESSION_SECRET ?? '',
+    maxAge: 60 * 60 * 24,
+  }),
+})
+```
+
+```ts
+export const SignedIn = authenticated({
+  name: 'session',
+  verify: ({ request, services }) => services.session.read(request),
+})
+```
+
+`write` and `clear` give headers for the answer:
+
+```ts
+SeeOther(routes.notes.list(), { headers: await services.session.write(request, { userId }) })
+SeeOther(routes.auth.form(), { headers: services.session.clear() })
+```
+
+| Property | Meaning |
+| --- | --- |
+| Signed, not encrypted | The user can read the session but not change it. Keep secrets out of it. |
+| At most 4 KB | A larger session is an error. |
+| Expires after `maxAge` seconds | Write it again to extend it. |
+| Cannot be revoked | Signing out removes the cookie, but a copy stays valid until it expires. If that matters, keep only an id in the session and look it up in `verify`. |
+
+`secret` must have at least 32 characters; create one with `openssl rand -base64 32`. To replace it, pass `[newSecret, oldSecret]` until the old sessions have expired. When you change the shape of the session, also change its `name`, so that old cookies are ignored.
+
+The cookie is `Secure`. Chromium also accepts it on `http://localhost`, but other browsers may need HTTPS during development.
+
+### Forged requests
+
+A browser sends cookies even when another site submits a form to yours. `read` and `write` therefore answer 403 when a `POST` or another changing request comes from a different origin. You need no tokens and no filter.
+
+This relies on `GET` never changing anything, so use `POST` also for signing out. It covers only actions that use the session. Behind a proxy, pass on the original `Host` header, because older browsers are recognized by comparing it with `Origin`.
+
 ## Error pages
 
 Ruzo answers errors such as 404 with JSON. `errorPages` shows them as pages to browsers, while API clients still get JSON:

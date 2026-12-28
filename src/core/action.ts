@@ -190,6 +190,7 @@ async function runPlan(plan: Plan, handler: Step, params: unknown, input: Action
   try {
     return await runSteps(plan, handler, params, run)
   } catch (error) {
+    if (error instanceof Refusal) return error
     // The handler was reading the body as a stream when it grew too large.
     if (run.isBodyExceeded?.()) return new Refusal(413)
     throw error

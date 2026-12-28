@@ -1,4 +1,5 @@
 import { actionsFor } from '../core/action.ts'
+import { eventsFor } from '../core/events.ts'
 import type { Checked, JsonCodec } from '../core/media.ts'
 import type { Kit, SchemaKit } from '../core/schema-kit.ts'
 
@@ -51,3 +52,6 @@ const standardKit: Kit<StandardKit> = {
 
 /** Actions whose schemas come from any Standard Schema library, such as Zod. */
 export const createActions = actionsFor(standardKit)
+
+/** Declares server-sent events whose `data` fits a schema. */
+export const events = eventsFor(standardKit)

@@ -102,4 +102,4 @@ Extra headers are not listed in OpenAPI yet.
 
 ## Body size
 
-Bodies are limited to 1 MiB. Change this with `maxBodyBytes` in `createApp()`, or with `maxBytes` for one action. The limit applies to `.body()`; reading `request` yourself is not limited. Bun also refuses bodies above 128 MiB on its own.
+Bodies are limited to 1 MiB. Change this with `maxBodyBytes` in `createApp()`, or with `maxBytes` for one action. The limit applies to `.body()`; reading `request` yourself is not limited.

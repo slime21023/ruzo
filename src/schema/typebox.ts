@@ -1,6 +1,7 @@
 import type { StaticDecode, TSchema } from 'typebox'
 import { Compile } from 'typebox/compile'
 import { actionsFor } from '../core/action.ts'
+import { eventsFor } from '../core/events.ts'
 import type { Checked, JsonCodec } from '../core/media.ts'
 import type { Kit, SchemaKit } from '../core/schema-kit.ts'
 import { compileTransform, encodesCleanly } from './typebox-transform.ts'
@@ -62,3 +63,6 @@ const typeBoxKit: Kit<TypeBoxKit> = {
 
 /** Actions whose schemas come from TypeBox. */
 export const createActions = actionsFor(typeBoxKit)
+
+/** Declares server-sent events whose `data` fits a schema. */
+export const events = eventsFor(typeBoxKit)

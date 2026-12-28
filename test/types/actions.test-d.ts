@@ -3,8 +3,9 @@ import Type from 'typebox'
 import { z } from 'zod'
 import { Created, DELETE, Forbidden, GET, NoContent, NotFound, Ok, POST, createApp, empty, int, json, policy } from 'ruzo'
 import type { BodyReader, ReplyWriter } from 'ruzo'
-import { createActions as createStandardActions } from 'ruzo/standard-schema'
-import { createActions } from 'ruzo/typebox'
+import { createActions as createStandardActions, events as standardEvents } from 'ruzo/standard-schema'
+import { stream } from 'ruzo/formats'
+import { createActions, events } from 'ruzo/typebox'
 
 interface Services { find(id: number): Row | undefined }
 interface Row { id: number; owner: string; at: Date }
@@ -212,5 +213,37 @@ describe('createApp', () => {
     createApp({ routes, controllers: { items: { show: wantsText, add: plain, remove: show } }, services })
     // @ts-expect-error a service is missing
     createApp({ routes, controllers: { items: { show, add: plain, remove: show } }, services: () => ({}) })
+  })
+})
+
+describe('streams', () => {
+  it('take text and bytes', () => {
+    const answer = Public.returns({ 200: stream('text/csv') })
+    answer.handle(() => Ok((async function* () { yield 'a'; yield new Uint8Array() })()))
+    answer.handle(() => Ok(new Blob([]).stream()))
+    // @ts-expect-error numbers are not content
+    answer.handle(() => Ok((async function* () { yield 1 })()))
+    // @ts-expect-error text is not a stream
+    answer.handle(() => Ok('a'))
+  })
+
+  it('give the handler a stream', () => {
+    Public.body(stream('video/mp4')).returns({ 200: json }).handle(({ body }) => {
+      expectTypeOf(body).toEqualTypeOf<ReadableStream<Uint8Array>>()
+      return Ok(1)
+    })
+  })
+
+  it('check the data of events, with codecs applied', () => {
+    const answer = Public.returns({ 200: events(Item) })
+    answer.handle(() => Ok((async function* () { yield { data: { id: 1, at: new Date() }, event: 'added', id: '1' } })()))
+    // @ts-expect-error the date is missing
+    answer.handle(() => Ok((async function* () { yield { data: { id: 1 } } })()))
+    // @ts-expect-error events wrap their data
+    answer.handle(() => Ok((async function* () { yield { id: 1, at: new Date() } })()))
+
+    Public.returns({ 200: standardEvents(z.number()) }).handle(() => Ok((async function* () { yield { data: 1 } })()))
+    // @ts-expect-error a schema of another library
+    events(z.number())
   })
 })

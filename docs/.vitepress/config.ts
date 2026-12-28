@@ -22,6 +22,7 @@ export default defineConfig({
           { text: 'Concepts', link: '/guide/concepts' },
           { text: 'Actions', link: '/guide/actions' },
           { text: 'Schemas', link: '/guide/schemas' },
+          { text: 'Streaming', link: '/guide/streaming' },
           { text: 'Filters', link: '/guide/filters' },
           { text: 'OpenAPI', link: '/guide/openapi' },
           { text: 'Runtimes', link: '/guide/runtimes' },

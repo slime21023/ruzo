@@ -6,6 +6,7 @@ import { assertByteLimit, readBody } from './read-body.ts'
 import { Refusal } from './refusal.ts'
 import { isResult } from './result.ts'
 import type { Result } from './result.ts'
+import { assertAccepted } from './schema-kit.ts'
 import type { Kit, SchemaKit, SchemaType } from './schema-kit.ts'
 
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024
@@ -131,10 +132,6 @@ const hasMethod = (value: unknown, name: string): boolean =>
 const isReader = (value: unknown): value is BodyReader<unknown> => hasMethod(value, 'read')
 const isWriter = (value: unknown): value is ReplyWriter<unknown> => hasMethod(value, 'write')
 
-function assertAccepted(kit: Kit<SchemaKit>, schema: unknown): void {
-  if (!kit.accepts(schema)) throw new TypeError('The schema does not belong to the schema library these actions use')
-}
-
 function toReader(kit: Kit<SchemaKit>, schema: unknown): BodyReader<unknown> {
   if (isReader(schema)) return schema
   assertAccepted(kit, schema)
@@ -152,7 +149,9 @@ const EMPTY_STATUSES: ReadonlySet<number> = new Set<EmptyStatus>([204, 205, 304]
 function toDeclaredWriter(kit: Kit<SchemaKit>, status: number, schema: unknown): ReplyWriter<unknown> {
   if (!Number.isInteger(status) || status < 200 || status > 599) throw new TypeError(`returns() cannot declare the status ${status}`)
   const writer = toWriter(kit, schema)
-  if (EMPTY_STATUSES.has(status) && writer.describe()) throw new TypeError(`Status ${status} has no content; declare it as empty`)
+  const contentType = writer.describe()?.contentType
+  if (contentType?.includes('*')) throw new TypeError(`An answer needs one content type, not the range ${contentType}`)
+  if (EMPTY_STATUSES.has(status) && contentType !== undefined) throw new TypeError(`Status ${status} has no content; declare it as empty`)
   return writer
 }
 

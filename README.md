@@ -60,6 +60,7 @@ A missing action, a parameter of the wrong type or an undeclared answer does not
 | `ruzo/standard-schema` | Actions with Zod and other Standard Schema libraries |
 | `ruzo/openapi` | Creating and serving an OpenAPI document |
 | `ruzo/filters` | CORS, request ids, access log and security headers |
+| `ruzo/formats` | Raw streams as bodies and answers |
 | `ruzo/serve` | Servers for Node.js and Bun |
 
 The `ruzo` command writes the OpenAPI document (`ruzo openapi`) and lists routes with their policies (`ruzo routes`).

@@ -67,6 +67,24 @@ describe('serve', () => {
     expect((await reader?.read())?.done).toBe(true)
   })
 
+  it('tells the app when a client leaves a stream, then still closes', async () => {
+    const left = Promise.withResolvers<void>()
+    const cancelled = Promise.withResolvers<void>()
+    const url = await start((request) => {
+      request.signal.addEventListener('abort', () => left.resolve())
+      return new Response(new ReadableStream({
+        start: (controller) => controller.enqueue(new TextEncoder().encode('first')),
+        cancel: () => cancelled.resolve(),
+      }))
+    })
+    const client = new AbortController()
+    await (await fetch(url, { signal: client.signal })).body?.getReader().read()
+    client.abort()
+
+    await Promise.all([left.promise, cancelled.promise])
+    await server?.close()
+  })
+
   it('answers before reading a large body, then still serves and closes', async () => {
     const url = await start((request) => new Response(null, { status: request.method === 'POST' ? 413 : 200 }))
 

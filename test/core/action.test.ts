@@ -23,7 +23,7 @@ function mount(action: Action<{}, Services>, onError: (error: unknown) => void =
 
 describe('running an action without HTTP', () => {
   it('returns the Result of its handler', async () => {
-    const find = Public.returns({ 200: Name, 404: json })(({ i }: { i: number }, { services }) => {
+    const find = Public.returns({ 200: Name, 404: json }).handle(({ i }: { i: number }, { services }) => {
       const name = services.names[i]
       return name === undefined ? NotFound('none') : Ok({ name })
     })
@@ -36,20 +36,20 @@ describe('running an action without HTTP', () => {
 describe('steps', () => {
   it('run in order and stop at the first Result', async () => {
     const later = vi.fn(() => undefined)
-    const action = Public.check(() => Forbidden('no')).check(later).returns({ 200: json, 403: json })(() => Ok(1))
+    const action = Public.check(() => Forbidden('no')).check(later).returns({ 200: json, 403: json }).handle(() => Ok(1))
 
     expect(await action.run({}, input)).toMatchObject({ status: 403, body: 'no' })
     expect(later).not.toHaveBeenCalled()
   })
 
   it('pass what refine loads to the steps after it', async () => {
-    const action = Public.refine(() => ({ a: 1 })).refine((_, { a }) => ({ b: a + 1 })).returns()((_, { a, b }) => Ok([a, b]))
+    const action = Public.refine(() => ({ a: 1 })).refine((_, { a }) => ({ b: a + 1 })).returns().handle((_, { a, b }) => Ok([a, b]))
 
     expect(await action.run({}, input)).toMatchObject({ body: [1, 2] })
   })
 
   it.each([false, {}, { status: 403, body: 'no', headers: [] }])('fail closed when untyped code makes check() return %j', async (outcome) => {
-    const action = Public.check((() => outcome) as unknown as () => undefined).returns()(() => Ok(1))
+    const action = Public.check((() => outcome) as unknown as () => undefined).returns().handle(() => Ok(1))
 
     await expect(action.run({}, input)).rejects.toThrow(TypeError)
   })
@@ -57,7 +57,7 @@ describe('steps', () => {
 
 describe('policies', () => {
   const isAnn = policy('is-ann', ({ user }: { user: { name: string } }) => user.name === 'ann')
-  const { server, get } = mount(User.require(isAnn).returns()(() => Ok(1)))
+  const { server, get } = mount(User.require(isAnn).returns().handle(() => Ok(1)))
 
   it('answer 401 to strangers, 403 to others, and let the rest through', async () => {
     expect((await send(server, get)).status).toBe(401)
@@ -70,14 +70,14 @@ describe('policies', () => {
   })
 
   it('refuse anything but true', async () => {
-    const action = Public.require(policy('odd', (() => 'yes') as never)).returns()(() => Ok(1))
+    const action = Public.require(policy('odd', (() => 'yes') as never)).returns().handle(() => Ok(1))
 
     expect(await action.run({}, input)).toBeInstanceOf(Refusal)
   })
 })
 
 describe('body', () => {
-  const echo = mount(User.body(Name, { maxBytes: 50 }).returns()((_, { body }) => Ok(body)))
+  const echo = mount(User.body(Name, { maxBytes: 50 }).returns().handle((_, { body }) => Ok(body)))
 
   it('passes the checked value', async () => {
     expect((await send(echo.server, echo.post, { user: 'ann', json: { name: 'n', extra: 1 } })).body).toEqual({ name: 'n' })
@@ -121,7 +121,7 @@ describe('body', () => {
 
   it('uses the limit of the app, and 1 MiB without one', async () => {
     const routes = { x: { post: POST('/x') } }
-    const controllers = { x: { post: Public.body(Name).returns()(() => Ok(1)) } }
+    const controllers = { x: { post: Public.body(Name).returns().handle(() => Ok(1)) } }
     const strict = app({ routes, controllers, services: () => input.services, maxBodyBytes: 20 })
     const standard = app({ routes, controllers, services: () => input.services })
     const sized = (length: number) => ({ json: { name: 'n'.repeat(length) } })
@@ -139,26 +139,26 @@ describe('body', () => {
 describe('answers', () => {
   it('drop fields that the schema does not declare', async () => {
     const row = { name: 'n', secret: 's' }
-    const { server, get } = mount(Public.returns({ 200: Name })(() => Ok(row)))
+    const { server, get } = mount(Public.returns({ 200: Name }).handle(() => Ok(row)))
 
     expect((await send(server, get)).body).toEqual({ name: 'n' })
   })
 
   it('default to any JSON, unchecked', async () => {
-    const { server, get } = mount(Public.returns()(() => Ok({ any: [1, null] })))
+    const { server, get } = mount(Public.returns().handle(() => Ok({ any: [1, null] })))
 
     expect((await send(server, get)).body).toEqual({ any: [1, null] })
   })
 
   it('may have no content', async () => {
-    const { server, get } = mount(Public.returns({ 204: empty })(() => NoContent()))
+    const { server, get } = mount(Public.returns({ 204: empty }).handle(() => NoContent()))
     const { status, headers, body } = await send(server, get)
 
     expect([status, headers.get('content-type'), body]).toEqual([204, null, undefined])
   })
 
   it('carry extra headers, also repeated ones', async () => {
-    const { server, get } = mount(Public.returns()(() =>
+    const { server, get } = mount(Public.returns().handle(() =>
       withHeaders(Ok(1), ['cache-control', 'no-store'], ['set-cookie', 'a=1'], ['set-cookie', 'b=2'], ['Content-Type', 'application/geo+json'])))
     const { headers } = await send(server, get)
 
@@ -168,10 +168,10 @@ describe('answers', () => {
   })
 
   it.each([
-    ['an undeclared status', Public.returns()((() => reply(202, 1)) as never)],
-    ['a body that does not fit', Public.returns({ 200: Name })((() => Ok({ name: 5 })) as never)],
-    ['nothing', Public.returns()((() => undefined) as never)],
-    ['undefined as JSON', Public.returns()(() => Ok(undefined))],
+    ['an undeclared status', Public.returns().handle((() => reply(202, 1)) as never)],
+    ['a body that does not fit', Public.returns({ 200: Name }).handle((() => Ok({ name: 5 })) as never)],
+    ['nothing', Public.returns().handle((() => undefined) as never)],
+    ['undefined as JSON', Public.returns().handle(() => Ok(undefined))],
   ])('become a reported 500 when the handler returns %s', async (_, action) => {
     const errors: unknown[] = []
     const { server, get } = mount(action, (error) => errors.push(error))

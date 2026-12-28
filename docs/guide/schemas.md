@@ -33,7 +33,8 @@ export const { Public } = actions<Services>()
 
 export const create = Public
   .body(z.object({ name: z.string().min(1) }))
-  .returns()((params, { body }) => Ok(body.name))
+  .returns()
+  .handle((params, { body }) => Ok(body.name))
 ```
 
 A transform runs in one direction only, so an answer goes through the schema as the input of its transforms.

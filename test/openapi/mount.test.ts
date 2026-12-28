@@ -6,7 +6,7 @@ import { actions } from 'ruzo/standard-schema'
 import { send } from '../core/helpers.ts'
 
 const routes = { a: { one: GET('/one') } }
-const inner = app({ routes, controllers: { a: { one: actions<{}>().Public.returns()(() => Ok(1)) } }, services: () => ({}) })
+const inner = app({ routes, controllers: { a: { one: actions<{}>().Public.returns().handle(() => Ok(1)) } }, services: () => ({}) })
 const mount = (options: Partial<MountOptions>) =>
   mountOpenApi(inner, { path: '/openapi.json', enabled: true, document: () => ({ openapi: '3.1.1' }), ...options })
 const request = { method: 'GET', url: '/openapi.json' }

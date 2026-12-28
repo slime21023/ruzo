@@ -38,7 +38,10 @@ const photo: BodyReader<File> = {
   },
 }
 
-export const upload = Authenticated.body(photo, { maxBytes: 5_000_000 }).returns()(…)
+export const upload = Authenticated
+  .body(photo, { maxBytes: 5_000_000 })
+  .returns()
+  .handle(…)
 ```
 
 The core checks the content type and enforces the size limit for every reader.
@@ -55,7 +58,9 @@ const csv: ReplyWriter<ReadableStream<Uint8Array>> = {
   write: (value) => ({ value }),
 }
 
-export const report = Public.returns({ 200: csv })(() => Ok(rowsAsStream()))
+export const report = Public
+  .returns({ 200: csv })
+  .handle(() => Ok(rowsAsStream()))
 ```
 
 Once a stream has started, its status can no longer change.

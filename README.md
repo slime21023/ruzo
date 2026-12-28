@@ -26,7 +26,8 @@ import { Public } from '../actions.ts'
 import { Message, Project } from '../schemas.ts'
 
 export const show = Public
-  .returns({ 200: Project, 404: Message })(({ id }: { id: number }, { services }) => {
+  .returns({ 200: Project, 404: Message })
+  .handle(({ id }: { id: number }, { services }) => {
     const project = services.projects.find(id)
     return project ? Ok(project) : NotFound({ message: 'No such project' })
   })

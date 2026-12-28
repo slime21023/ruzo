@@ -5,7 +5,7 @@ import { actions } from 'ruzo/standard-schema'
 import { send } from './helpers.ts'
 
 const { Public } = actions<{}>()
-const ok = Public.returns()(() => Ok('ok'))
+const ok = Public.returns().handle(() => Ok('ok'))
 
 describe('building a URL', () => {
   it('fills path parameters and leaves out missing query parameters', () => {
@@ -35,7 +35,7 @@ describe('defining a route', () => {
     const routes = { a: { create: GET('/items/new'), show: GET('/items/:id') } }
     const server = app({
       routes,
-      controllers: { a: { create: Public.returns()(() => Ok('create')), show: Public.returns()(() => Ok('show')) } },
+      controllers: { a: { create: Public.returns().handle(() => Ok('create')), show: Public.returns().handle(() => Ok('show')) } },
       services: () => ({}),
     })
 
@@ -55,7 +55,7 @@ describe('matching a request', () => {
   const server = app({
     routes,
     controllers: {
-      a: { item: Public.returns()((params: { id: number; page?: number }) => Ok(params)), add: ok, cafe: ok },
+      a: { item: Public.returns().handle((params: { id: number; page?: number }) => Ok(params)), add: ok, cafe: ok },
     },
     services: () => ({}),
   })
@@ -102,7 +102,7 @@ describe('matching a request', () => {
     const echo = { a: { show: GET('/x/:name', { q: str }) } }
     const echoServer = app({
       routes: echo,
-      controllers: { a: { show: Public.returns()((params: { name: string; q?: string }) => Ok(params)) } },
+      controllers: { a: { show: Public.returns().handle((params: { name: string; q?: string }) => Ok(params)) } },
       services: () => ({}),
     })
     const text = fc.string({ unit: 'grapheme' })

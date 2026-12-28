@@ -1,7 +1,7 @@
 export { app } from './core/app.ts'
 export type { App, AppOptions, ControllerFor, Operation } from './core/app.ts'
 export { actionsFor } from './core/action.ts'
-export type { Action, ActionInput, Actions, Doc, Steps } from './core/action.ts'
+export type { Action, ActionInput, Actions, DeclaredSteps, Doc, Steps } from './core/action.ts'
 export type { Filter, FilterTarget } from './core/filter.ts'
 export { empty, json } from './core/media.ts'
 export type { BodyReader, Checked, Issue, JsonCodec, Media, ReplyWriter } from './core/media.ts'

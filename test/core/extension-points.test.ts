@@ -30,7 +30,7 @@ function createServer(release: Promise<void> = Promise.resolve()) {
     routes,
     controllers: {
       a: {
-        report: Public.returns({ 200: stream('text/csv') })(() => Ok(new ReadableStream<Uint8Array>({
+        report: Public.returns({ 200: stream('text/csv') }).handle(() => Ok(new ReadableStream<Uint8Array>({
           async start(controller) {
             controller.enqueue(encoder.encode('1\n'))
             await release
@@ -38,7 +38,7 @@ function createServer(release: Promise<void> = Promise.resolve()) {
             controller.close()
           },
         }))),
-        upload: Public.body(file('photo'), { maxBytes: 5000 }).returns({ 201: json })((_, { body }) =>
+        upload: Public.body(file('photo'), { maxBytes: 5000 }).returns({ 201: json }).handle((_, { body }) =>
           Created([body.photo.name, body.photo.size])),
       },
     },

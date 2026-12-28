@@ -13,11 +13,11 @@ const Instant = Type.Codec(Type.String({ format: 'date-time' }))
 const Item = Type.Object({ at: Instant })
 
 async function read(schema: TSchema, wire: unknown) {
-  const reader = Public.body(schema).returns()(() => undefined as never).body
+  const reader = Public.body(schema).returns().handle(() => undefined as never).body
   return reader?.read(new Request('http://test/', { method: 'POST', body: JSON.stringify(wire) }))
 }
 async function write(schema: TSchema, value: unknown): Promise<unknown> {
-  const written = await Public.returns({ 200: schema })(() => undefined as never).returns[200]?.write(value)
+  const written = await Public.returns({ 200: schema }).handle(() => undefined as never).returns[200]?.write(value)
   return written?.issues ? 'refused' : JSON.parse(String(written?.value))
 }
 

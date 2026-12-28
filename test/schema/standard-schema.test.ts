@@ -6,7 +6,7 @@ import { actions } from 'ruzo/standard-schema'
 const { Public } = actions<{}>()
 
 it('uses the input side for bodies and applies transforms', async () => {
-  const action = Public.body(z.object({ at: z.string().transform((text) => new Date(text)) })).returns()((_, { body }) => Ok(body.at.getTime()))
+  const action = Public.body(z.object({ at: z.string().transform((text) => new Date(text)) })).returns().handle((_, { body }) => Ok(body.at.getTime()))
   const request = new Request('http://test/', { method: 'POST', body: '{"at":"1970-01-01T00:00:01Z"}', headers: { 'content-type': 'application/json' } })
 
   expect(await action.run({}, { request, services: {} })).toMatchObject({ body: 1000 })
@@ -14,7 +14,7 @@ it('uses the input side for bodies and applies transforms', async () => {
 
 it('accepts asynchronous schemas', async () => {
   const schema = z.string().refine(async (text) => text !== 'taken', 'Taken')
-  const writer = Public.returns({ 200: schema })(() => Ok('x')).returns[200]
+  const writer = Public.returns({ 200: schema }).handle(() => Ok('x')).returns[200]
 
   expect(await writer?.write('free')).toEqual({ value: '"free"' })
   expect(await writer?.write('taken')).toEqual({ issues: [{ message: 'Taken', path: [] }] })
@@ -22,7 +22,7 @@ it('accepts asynchronous schemas', async () => {
 
 it('explains why a library without JSON Schema cannot be used for OpenAPI', () => {
   const plain = { '~standard': { validate: (value: unknown) => ({ value }) } }
-  const writer = Public.returns({ 200: plain })(() => Ok('x')).returns[200]
+  const writer = Public.returns({ 200: plain }).handle(() => Ok('x')).returns[200]
 
   expect(() => writer?.describe()).toThrow(/JSON Schema/)
 })

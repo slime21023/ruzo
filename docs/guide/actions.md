@@ -6,7 +6,8 @@ An action is a chain of steps that ends with its answers and a handler:
 export const create = Authenticated
   .require(canCreate)
   .body(NewProject)
-  .returns({ 201: Project })((params, { user, body, services }) =>
+  .returns({ 201: Project })
+  .handle((params, { user, body, services }) =>
     Created(services.projects.add(body.name, user.name)))
 ```
 
@@ -21,6 +22,7 @@ Steps run in the order written. Each can use what the steps before it added to t
 | `.body(schema, { maxBytes })` | Read and check the body; adds `body` | 413, 415 or 422 |
 | `.doc({ summary })` | Words for OpenAPI | |
 | `.returns(answers)` | Declare every answer | |
+| `.handle(handler)` | Compute the answer; ends the chain | |
 
 Put `.body()` after authentication, so that strangers cannot make the server read large uploads.
 
@@ -29,7 +31,9 @@ Put `.body()` after authentication, so that strangers cannot make the server rea
 An action states the parameters it needs, and `app()` checks that its route provides them:
 
 ```ts
-Public.returns({ 200: Project })(({ id }: { id: number }, { services }) => …)
+Public
+  .returns({ 200: Project })
+  .handle(({ id }: { id: number }, { services }) => …)
 ```
 
 ## Policies

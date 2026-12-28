@@ -7,8 +7,8 @@ import { send } from './helpers.ts'
 const { Public } = actions<{ readonly id: number }>()
 const routes = { a: { one: GET('/one'), boom: GET('/boom') } }
 const controller = {
-  one: Public.returns()((_, { services }) => Ok(services.id)),
-  boom: Public.returns()(() => { throw new Error('private detail') }),
+  one: Public.returns().handle((_, { services }) => Ok(services.id)),
+  boom: Public.returns().handle(() => { throw new Error('private detail') }),
 }
 const services = () => ({ id: 1 })
 
@@ -105,7 +105,7 @@ describe('filters', () => {
     const echo = { x: { show: GET('/x') } }
     const server = app({
       routes: echo,
-      controllers: { x: { show: Public.returns()((_, { request }) => Ok(request.headers.get('x-id'))) } },
+      controllers: { x: { show: Public.returns().handle((_, { request }) => Ok(request.headers.get('x-id'))) } },
       services,
       filters: [(request, next) => next(new Request(request, { headers: { 'x-id': '7' } }))],
     })

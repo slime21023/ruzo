@@ -70,10 +70,15 @@ export interface Steps<K extends SchemaKit, P, S, C, E> {
     options?: { readonly maxBytes?: number },
   ): Steps<K, P, S, C & { readonly body: BodyValue<K, X> }, E>
   doc(doc: Doc): Steps<K, P, S, C, E>
-  /** Declares every answer, then takes the handler. Without arguments it declares 200 with any JSON. */
+  /** Declares every answer. Without arguments it declares 200 with any JSON. */
   returns<const R extends ReturnsMap<K> = AnyJson>(returns?: R): [E] extends [Declared<K, R>]
-    ? <N = {}>(handler: (params: N, context: C) => Declared<K, R> | Promise<Declared<K, R>>) => Action<P & N, S>
+    ? DeclaredSteps<P, S, C, Declared<K, R>>
     : 'an earlier step answers with a status or body that returns() does not declare'
+}
+
+/** An action whose answers are declared and that lacks only its handler. A: the results it may answer with. */
+export interface DeclaredSteps<P, S, C, A> {
+  handle<N = {}>(handler: (params: N, context: C) => A | Promise<A>): Action<P & N, S>
 }
 
 // The builder is typed by Steps; inside, steps of every type share one list.
@@ -154,14 +159,16 @@ function buildSteps(plan: Plan): unknown {
       const returns = Object.fromEntries(
         Object.entries(declared).map(([status, schema]) => [status, toWriter(plan.kit, schema)]),
       )
-      return (handler: Step): Action<unknown, unknown> => ({
-        access: plan.access,
-        policies: plan.policies,
-        doc: plan.doc,
-        body: plan.body,
-        returns,
-        run: (params, input) => runPlan(plan, handler, params, input),
-      })
+      return {
+        handle: (handler: Step): Action<unknown, unknown> => ({
+          access: plan.access,
+          policies: plan.policies,
+          doc: plan.doc,
+          body: plan.body,
+          returns,
+          run: (params, input) => runPlan(plan, handler, params, input),
+        }),
+      }
     },
   }
 }
